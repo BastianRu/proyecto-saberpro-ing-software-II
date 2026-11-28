@@ -5,6 +5,7 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Clock;
+import java.util.Map;
 
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,7 +19,11 @@ import com.unicauca.lisw2t2g08.banco.access.SQLiteQuestionRepository;
 import com.unicauca.lisw2t2g08.banco.events.IEventPublisher;
 import com.unicauca.lisw2t2g08.banco.events.RabbitEventPublisher;
 import com.unicauca.lisw2t2g08.banco.pipeline.QuestionPipeline;
+import com.unicauca.lisw2t2g08.banco.security.AdministratorTransitionStrategy;
+import com.unicauca.lisw2t2g08.banco.security.AuthorTransitionStrategy;
+import com.unicauca.lisw2t2g08.banco.security.ReviewerTransitionStrategy;
 import com.unicauca.lisw2t2g08.banco.security.TokenVerifier;
+import com.unicauca.lisw2t2g08.banco.security.TransitionAuthorizer;
 import com.unicauca.lisw2t2g08.banco.service.IQuestionService;
 import com.unicauca.lisw2t2g08.banco.service.QuestionService;
 
@@ -70,9 +75,18 @@ public class BancoConfig {
     }
 
     @Bean
+    public TransitionAuthorizer transitionAuthorizer() {
+        return new TransitionAuthorizer(Map.of(
+                "AUTOR_PREGUNTAS", new AuthorTransitionStrategy(),
+                "REVISOR", new ReviewerTransitionStrategy(),
+                "ADMINISTRADOR", new AdministratorTransitionStrategy()));
+    }
+
+    @Bean
     public IQuestionService questionService(IQuestionRepository repository, QuestionPipeline pipeline,
-                                            IEventPublisher events, Clock clock) {
-        return new QuestionService(repository, pipeline, events, clock);
+                                            IEventPublisher events, Clock clock,
+                                            TransitionAuthorizer authorizer) {
+        return new QuestionService(repository, pipeline, events, clock, authorizer);
     }
 
     private static void initializeSchema(Connection connection) throws SQLException {

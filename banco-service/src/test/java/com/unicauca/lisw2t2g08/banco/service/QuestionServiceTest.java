@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +23,11 @@ import com.unicauca.lisw2t2g08.banco.domain.QuestionDraft;
 import com.unicauca.lisw2t2g08.banco.domain.QuestionStates;
 import com.unicauca.lisw2t2g08.banco.pipeline.QuestionPipeline;
 import com.unicauca.lisw2t2g08.banco.pipeline.ValidationException;
+import com.unicauca.lisw2t2g08.banco.security.AdministratorTransitionStrategy;
+import com.unicauca.lisw2t2g08.banco.security.AuthorTransitionStrategy;
+import com.unicauca.lisw2t2g08.banco.security.ForbiddenException;
+import com.unicauca.lisw2t2g08.banco.security.ReviewerTransitionStrategy;
+import com.unicauca.lisw2t2g08.banco.security.TransitionAuthorizer;
 
 class QuestionServiceTest {
 
@@ -36,7 +42,10 @@ class QuestionServiceTest {
         repository = new FakeQuestionRepository();
         events = new RecordingEventPublisher();
         service = new QuestionService(repository, new QuestionPipeline(), events,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                Clock.fixed(NOW, ZoneOffset.UTC), new TransitionAuthorizer(Map.of(
+                        "AUTOR_PREGUNTAS", new AuthorTransitionStrategy(),
+                        "REVISOR", new ReviewerTransitionStrategy(),
+                        "ADMINISTRADOR", new AdministratorTransitionStrategy())));
     }
 
     private static QuestionDraft validDraft() {
@@ -90,7 +99,7 @@ class QuestionServiceTest {
         Question question = service.createQuestion(validDraft(), "ana");
         events.clear();
 
-        service.changeState(question.getId(), "PENDIENTE_REVISION", "ana");
+        service.changeState(question.getId(), "PENDIENTE_REVISION", "ana", "AUTOR_PREGUNTAS");
 
         assertSame(QuestionStates.PENDIENTE_REVISION, repository.findById("P-001").orElseThrow().getState());
         assertEquals(1, events.stateChanged.size());
@@ -106,10 +115,54 @@ class QuestionServiceTest {
         events.clear();
 
         assertThrows(InvalidStateOperationException.class,
-                () -> service.changeState(question.getId(), "PUBLICADA", "ana"));
+                () -> service.changeState(question.getId(), "PUBLICADA", "ana", "ADMINISTRADOR"));
 
         assertSame(QuestionStates.BORRADOR, repository.findById("P-001").orElseThrow().getState());
         assertTrue(events.stateChanged.isEmpty());
+    }
+
+    @Test
+    void unAutorNoPuedeAprobarNiPublicaEvento() {
+        service.createQuestion(validDraft(), "ana");
+        service.changeState("P-001", "PENDIENTE_REVISION", "ana", "AUTOR_PREGUNTAS");
+        service.changeState("P-001", "EN_REVISION", "rev", "REVISOR");
+        events.clear();
+
+        assertThrows(ForbiddenException.class,
+                () -> service.changeState("P-001", "APROBADA", "ana", "AUTOR_PREGUNTAS"));
+
+        assertSame(QuestionStates.EN_REVISION, repository.findById("P-001").orElseThrow().getState());
+        assertTrue(events.stateChanged.isEmpty());
+    }
+
+    @Test
+    void unRevisorNoPuedePublicarNiPublicaEvento() {
+        service.createQuestion(validDraft(), "ana");
+        service.changeState("P-001", "PENDIENTE_REVISION", "ana", "AUTOR_PREGUNTAS");
+        service.changeState("P-001", "EN_REVISION", "rev", "REVISOR");
+        service.changeState("P-001", "APROBADA", "rev", "REVISOR");
+        events.clear();
+
+        assertThrows(ForbiddenException.class,
+                () -> service.changeState("P-001", "PUBLICADA", "rev", "REVISOR"));
+
+        assertSame(QuestionStates.APROBADA, repository.findById("P-001").orElseThrow().getState());
+        assertTrue(events.stateChanged.isEmpty());
+    }
+
+    @Test
+    void unAdministradorPuedePublicar() {
+        service.createQuestion(validDraft(), "ana");
+        service.changeState("P-001", "PENDIENTE_REVISION", "ana", "AUTOR_PREGUNTAS");
+        service.changeState("P-001", "EN_REVISION", "rev", "REVISOR");
+        service.changeState("P-001", "APROBADA", "rev", "REVISOR");
+        events.clear();
+
+        service.changeState("P-001", "PUBLICADA", "admin", "ADMINISTRADOR");
+
+        assertSame(QuestionStates.PUBLICADA, repository.findById("P-001").orElseThrow().getState());
+        assertEquals(1, events.stateChanged.size());
+        assertEquals("PUBLICADA", events.stateChanged.get(0).newState());
     }
 
     @Test
@@ -117,7 +170,7 @@ class QuestionServiceTest {
         service.createQuestion(validDraft(), "ana");
         events.clear();
 
-        service.changeState("P-001", "BORRADOR", "ana");
+        service.changeState("P-001", "BORRADOR", "ana", "AUTOR_PREGUNTAS");
 
         assertTrue(events.stateChanged.isEmpty());
     }
@@ -125,12 +178,12 @@ class QuestionServiceTest {
     @Test
     void estadoDesconocidoEsArgumentoInvalido() {
         service.createQuestion(validDraft(), "ana");
-        assertThrows(IllegalArgumentException.class, () -> service.changeState("P-001", "XYZ", "ana"));
+        assertThrows(IllegalArgumentException.class, () -> service.changeState("P-001", "XYZ", "ana", "AUTOR_PREGUNTAS"));
     }
 
     @Test
     void preguntaInexistenteLanzaNotFound() {
-        assertThrows(QuestionNotFoundException.class, () -> service.changeState("P-999", "BORRADOR", "ana"));
+        assertThrows(QuestionNotFoundException.class, () -> service.changeState("P-999", "BORRADOR", "ana", "AUTOR_PREGUNTAS"));
         assertThrows(QuestionNotFoundException.class, () -> service.getQuestion("P-999"));
     }
 
@@ -139,7 +192,7 @@ class QuestionServiceTest {
         service.createQuestion(validDraft(), "ana");
         events.failing = true;
 
-        service.changeState("P-001", "PENDIENTE_REVISION", "ana");
+        service.changeState("P-001", "PENDIENTE_REVISION", "ana", "AUTOR_PREGUNTAS");
 
         assertSame(QuestionStates.PENDIENTE_REVISION, repository.findById("P-001").orElseThrow().getState());
     }
@@ -155,7 +208,7 @@ class QuestionServiceTest {
         invalid.setContext("corto");
         assertThrows(ValidationException.class, () -> service.updateQuestion("P-001", invalid));
 
-        service.changeState("P-001", "PENDIENTE_REVISION", "ana");
+        service.changeState("P-001", "PENDIENTE_REVISION", "ana", "AUTOR_PREGUNTAS");
         assertThrows(InvalidStateOperationException.class, () -> service.updateQuestion("P-001", validDraft()));
     }
 
@@ -163,7 +216,7 @@ class QuestionServiceTest {
     void estadisticasContabilizanPorEstadoIncluyendoLosVacios() {
         service.createQuestion(validDraft(), "ana");
         service.createQuestion(validDraft(), "ana");
-        service.changeState("P-002", "PENDIENTE_REVISION", "ana");
+        service.changeState("P-002", "PENDIENTE_REVISION", "ana", "AUTOR_PREGUNTAS");
 
         var stats = service.getStatistics();
 
@@ -178,7 +231,7 @@ class QuestionServiceTest {
     void buscarAplicaLosCriterios() {
         service.createQuestion(validDraft(), "ana");
         service.createQuestion(validDraft(), "ana");
-        service.changeState("P-002", "PENDIENTE_REVISION", "ana");
+        service.changeState("P-002", "PENDIENTE_REVISION", "ana", "AUTOR_PREGUNTAS");
 
         List<Question> found = service.searchQuestions(
                 new QuestionCriteria().withState(QuestionStates.PENDIENTE_REVISION));

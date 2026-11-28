@@ -120,7 +120,7 @@ public class QuestionController {
     public QuestionResponse changeState(@PathVariable String id, @RequestBody StateChangeRequest request,
                                         @RequestAttribute(BearerAuthFilter.USER_ATTRIBUTE) AuthenticatedUser user) {
         requireRole(user, STATE_CHANGERS);
-        return QuestionResponse.of(service.changeState(id, request.state(), user.login()));
+        return QuestionResponse.of(service.changeState(id, request.state(), user.login(), user.role()));
     }
 
     private static void requireRole(AuthenticatedUser user, String... allowed) {

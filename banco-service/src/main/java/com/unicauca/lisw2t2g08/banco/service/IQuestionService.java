@@ -34,9 +34,11 @@ public interface IQuestionService {
      * Cambia el estado de una pregunta y publica el evento QuestionStateChanged.
      *
      * @param targetState código del estado destino, por ejemplo "EN_REVISION".
+     * @param role        rol del usuario; la política de transiciones decide si puede hacer ese cambio.
+     * @throws com.unicauca.lisw2t2g08.banco.security.ForbiddenException si el rol no puede hacer ese cambio.
      * @throws com.unicauca.lisw2t2g08.banco.domain.InvalidStateOperationException si la transición no es válida.
      */
-    Question changeState(String id, String targetState, String username);
+    Question changeState(String id, String targetState, String username, String role);
 
     QuestionStatistics getStatistics();
 }

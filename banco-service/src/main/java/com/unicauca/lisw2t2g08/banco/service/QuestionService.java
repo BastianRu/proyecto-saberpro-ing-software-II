@@ -22,6 +22,8 @@ import com.unicauca.lisw2t2g08.banco.events.IEventPublisher;
 import com.unicauca.lisw2t2g08.banco.events.QuestionCreatedEvent;
 import com.unicauca.lisw2t2g08.banco.events.QuestionStateChangedEvent;
 import com.unicauca.lisw2t2g08.banco.pipeline.QuestionPipeline;
+import com.unicauca.lisw2t2g08.banco.security.ForbiddenException;
+import com.unicauca.lisw2t2g08.banco.security.TransitionAuthorizer;
 
 /**
  * Lógica de negocio del Banco. La validación estructural (HU03) corre en el mismo
@@ -37,13 +39,15 @@ public class QuestionService implements IQuestionService {
     private final QuestionPipeline pipeline;
     private final IEventPublisher events;
     private final Clock clock;
+    private final TransitionAuthorizer authorizer;
 
     public QuestionService(IQuestionRepository repository, QuestionPipeline pipeline,
-                           IEventPublisher events, Clock clock) {
+                           IEventPublisher events, Clock clock, TransitionAuthorizer authorizer) {
         this.repository = repository;
         this.pipeline = pipeline;
         this.events = events;
         this.clock = clock;
+        this.authorizer = authorizer;
     }
 
     // synchronized: nextId() lee y save() escribe; sin esto dos altas simultáneas podrían obtener el mismo id
@@ -97,15 +101,24 @@ public class QuestionService implements IQuestionService {
     }
 
     @Override
-    public Question changeState(String id, String targetState, String username) {
+    public Question changeState(String id, String targetState, String username, String role) {
         Question question = getQuestion(id);
         QuestionState target = QuestionStates.fromCode(targetState);
         QuestionState previous = question.getState();
-
-        question.changeState(target); // el patrón State decide si es legal
-        if (previous == question.getState()) {
+        if (previous == target) {
             return question; // sin cambio real: no se persiste ni se publica
         }
+        // La legalidad del patrón State manda: un cambio imposible sigue siendo 409 para cualquier rol.
+        if (!previous.canTransitionTo(target)) {
+            throw new InvalidStateOperationException("Transicion no permitida de "
+                    + previous.getLabel() + " a " + target.getLabel());
+        }
+        if (!authorizer.allows(role, previous.getCode(), target.getCode())) {
+            throw new ForbiddenException("El rol " + role + " no puede cambiar una pregunta de "
+                    + previous.getCode() + " a " + target.getCode());
+        }
+
+        question.changeState(target); // el patrón State decide si es legal
         if (!repository.update(question)) {
             throw new IllegalStateException("No fue posible actualizar la pregunta " + id);
         }

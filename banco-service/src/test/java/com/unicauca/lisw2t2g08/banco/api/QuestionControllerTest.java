@@ -26,6 +26,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 import com.unicauca.lisw2t2g08.banco.events.IEventPublisher;
 import com.unicauca.lisw2t2g08.banco.service.RecordingEventPublisher;
@@ -92,6 +93,11 @@ class QuestionControllerTest {
         return com.jayway.jsonpath.JsonPath.read(body, "$.id");
     }
 
+    private ResultActions patchState(String id, String login, String role, String state) throws Exception {
+        return mvc.perform(patch("/preguntas/" + id + "/estado").header("Authorization", bearer(login, role))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"state\":\"" + state + "\"}"));
+    }
+
     @Test
     void sinTokenEs401() throws Exception {
         mvc.perform(get("/preguntas")).andExpect(status().isUnauthorized());
@@ -143,7 +149,7 @@ class QuestionControllerTest {
     @Test
     void transicionInvalidaEs409() throws Exception {
         String id = createQuestion("carla");
-        mvc.perform(patch("/preguntas/" + id + "/estado").header("Authorization", bearer("carla"))
+        mvc.perform(patch("/preguntas/" + id + "/estado").header("Authorization", bearer("admin", "ADMINISTRADOR"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"state\":\"PUBLICADA\"}"))
                 .andExpect(status().isConflict());
     }
@@ -203,14 +209,38 @@ class QuestionControllerTest {
     @Test
     void cambiarEstadoLoPermiteRevisorPeroNoDocenteNiEstudiante() throws Exception {
         String id = createQuestion("hugo");
+        patchState(id, "hugo", "AUTOR_PREGUNTAS", "PENDIENTE_REVISION").andExpect(status().isOk());
         for (String role : new String[] {"DOCENTE", "ESTUDIANTE"}) {
-            mvc.perform(patch("/preguntas/" + id + "/estado").header("Authorization", bearer("x", role))
-                            .contentType(MediaType.APPLICATION_JSON).content("{\"state\":\"PENDIENTE_REVISION\"}"))
-                    .andExpect(status().isForbidden());
+            patchState(id, "x", role, "EN_REVISION").andExpect(status().isForbidden());
         }
-        mvc.perform(patch("/preguntas/" + id + "/estado").header("Authorization", bearer("rev", "REVISOR"))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"state\":\"PENDIENTE_REVISION\"}"))
-                .andExpect(status().isOk());
+        patchState(id, "rev", "REVISOR", "EN_REVISION").andExpect(status().isOk());
+    }
+
+    @Test
+    void unAutorNoPuedeAprobarPeroUnRevisorSi() throws Exception {
+        String id = createQuestion("juan");
+        patchState(id, "juan", "AUTOR_PREGUNTAS", "PENDIENTE_REVISION").andExpect(status().isOk());
+        patchState(id, "rev", "REVISOR", "EN_REVISION").andExpect(status().isOk());
+
+        patchState(id, "juan", "AUTOR_PREGUNTAS", "APROBADA").andExpect(status().isForbidden());
+        patchState(id, "rev", "REVISOR", "APROBADA").andExpect(status().isOk());
+    }
+
+    @Test
+    void unRevisorNoPuedePublicarPeroUnAdministradorSi() throws Exception {
+        String id = createQuestion("laura");
+        patchState(id, "laura", "AUTOR_PREGUNTAS", "PENDIENTE_REVISION").andExpect(status().isOk());
+        patchState(id, "rev", "REVISOR", "EN_REVISION").andExpect(status().isOk());
+        patchState(id, "rev", "REVISOR", "APROBADA").andExpect(status().isOk());
+
+        patchState(id, "rev", "REVISOR", "PUBLICADA").andExpect(status().isForbidden());
+        patchState(id, "admin", "ADMINISTRADOR", "PUBLICADA").andExpect(status().isOk());
+    }
+
+    @Test
+    void cambioIlegalSigueDando409AunqueElRolLoPermita() throws Exception {
+        String id = createQuestion("mario");
+        patchState(id, "admin", "ADMINISTRADOR", "APROBADA").andExpect(status().isConflict());
     }
 
     @Test
