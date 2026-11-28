@@ -55,13 +55,34 @@ Estados implementados: `BORRADOR`, `PENDIENTE_REVISION`, `EN_REVISION`, `APROBAD
 
 La jerarquía y las transiciones se encuentran en `banco-service/src/main/java/com/unicauca/lisw2t2g08/banco/domain/QuestionState.java`, `QuestionStates.java` y subclases `*State.java`. Los cambios efectivos se guardan en `questions` y se publican para consumidores; las lecturas históricas las ofrece `auditoria-service`.
 
+## Permisos por cambio de estado
+
+`PATCH /preguntas/{id}/estado` exige un token válido con rol `ADMINISTRADOR`, `AUTOR_PREGUNTAS` o `REVISOR`, y además cada rol solo puede hacer los cambios de esta tabla:
+
+| Cambio de estado | `AUTOR_PREGUNTAS` | `REVISOR` | `ADMINISTRADOR` |
+|---|---|---|---|
+| `BORRADOR` → `PENDIENTE_REVISION` | Sí | No | Sí |
+| `PENDIENTE_REVISION` → `BORRADOR` | Sí | No | Sí |
+| `RECHAZADA` → `BORRADOR` | Sí | No | Sí |
+| `PENDIENTE_REVISION` → `EN_REVISION` | No | Sí | Sí |
+| `EN_REVISION` → `APROBADA` | No | Sí | Sí |
+| `EN_REVISION` → `RECHAZADA` | No | Sí | Sí |
+| `APROBADA` → `PUBLICADA` | No | No | Sí |
+| `APROBADA` → `ARCHIVADA` | No | No | Sí |
+| `RECHAZADA` → `ARCHIVADA` | No | No | Sí |
+| `PUBLICADA` → `ARCHIVADA` | No | No | Sí |
+
+Orden de comprobaciones en `QuestionService.changeState`: el controlador exige primero un rol autorizado a cambiar estados (`403` si no lo es); luego se busca la pregunta (`404`); si el estado destino es el mismo se devuelve sin cambios; si el cambio no es legal según la máquina de estados se responde `409` sin importar el rol; y si es legal pero el rol no lo tiene permitido se responde `403`. En los dos casos de error no se persiste ni se publica evento.
+
+La política se implementa con el patrón Strategy en `banco-service/.../security/TransitionPermissionStrategy.java` (una estrategia por rol) y `TransitionAuthorizer.java` (contexto que deniega roles desconocidos), registrada en `banco-service/.../config/BancoConfig.java`. Ver `docs/adr/ADR-010-autorizacion-transiciones-por-rol.md`.
+
 ## Permisos por operación
 
 | Operación | Permiso observado | Aplicación |
 |---|---|---|
 | Registrar usuario / iniciar sesión | Endpoints de Auth; el registro no exige sesión en la API actual. | `auth-service/.../api/AuthController.java`. |
 | Crear y editar pregunta (`POST /preguntas`, `PUT /preguntas/{id}`) | `ADMINISTRADOR`, `AUTOR_PREGUNTAS`. | `banco-service/.../api/QuestionController.java`; `BearerAuthFilter` valida token. |
-| Cambiar estado (`PATCH /preguntas/{id}/estado`) | `ADMINISTRADOR`, `AUTOR_PREGUNTAS`, `REVISOR`. | `banco-service/.../api/QuestionController.java`. |
+| Cambiar estado (`PATCH /preguntas/{id}/estado`) | `ADMINISTRADOR`, `AUTOR_PREGUNTAS`, `REVISOR`, limitado por la tabla de permisos por cambio de estado. | `banco-service/.../api/QuestionController.java`; `banco-service/.../security/TransitionAuthorizer.java`. |
 | Consultar preguntas, detalle y estadísticas | Se exige token válido por filtro; no se exige rol específico en el controlador. | `banco-service/.../security/BearerAuthFilter.java`, `QuestionController.java`. |
 | Gestionar revisión (`/revisiones/...`) | Revisor o administrador según operación; validación de rol en el controlador/servicio. | `revision-service/.../api/ReviewController.java`, `revision-service/.../service/ReviewService.java`. |
 | Consultar auditoría | Token válido; no se comparte información de credenciales. | `auditoria-service/.../security/BearerAuthFilter.java`, `.../api/AuditController.java`. |
