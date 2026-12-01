@@ -163,5 +163,24 @@ cd auth-service && mvn spring-boot:run      # y lo mismo en banco-, revision- y 
 mvn javafx:run                              # cliente de escritorio (login contra auth-service)
 ```
 
+## Variables de entorno (secretos y broker)
+
+Los cuatro servicios leen estos valores de variables de entorno. Si no se definen,
+usan el valor de desarrollo de la tabla, así que el comportamiento local no cambia.
+
+| Variable | Uso | Valor por defecto de desarrollo |
+|---|---|---|
+| `AUTH_TOKEN_SECRET` | Firma (auth) y verificación (banco, revisión, auditoría) del token. | `dev-secret-cambiar-en-produccion-0123456789` |
+| `RABBITMQ_HOST` | Host del broker AMQP. | `localhost` |
+| `RABBITMQ_PORT` | Puerto AMQP. | `5672` |
+| `RABBITMQ_USERNAME` | Usuario del broker. | `guest` |
+| `RABBITMQ_PASSWORD` | Contraseña del broker. | `guest` |
+
+> Los cuatro servicios deben usar el **mismo** `AUTH_TOKEN_SECRET`; si no coincide,
+> los tokens emitidos por `auth-service` se rechazan con 401. Fuera de desarrollo usa
+> un secreto distinto y robusto (mínimo 16 caracteres) y credenciales de RabbitMQ
+> propias. `docker-compose.yml` pasa `RABBITMQ_USERNAME` y `RABBITMQ_PASSWORD` al
+> broker con los mismos valores por defecto.
+
 Cada servicio tiene su `README.md`. La colección `postman/saberpro-microservicios.postman_collection.json` recorre el flujo completo.
 El detalle del diseño está en `CONTEXTO_PROYECTO.md`; las decisiones, contratos y limitaciones, en `docs/decisiones-iteracion-2.md`.
