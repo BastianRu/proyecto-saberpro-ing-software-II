@@ -15,7 +15,7 @@ Microservicio de **Auditoría e Historial** (puerto `8084`, base de datos propia
 
 ## Ejecución
 ```bash
-docker compose up -d        # RabbitMQ (desde la raíz)
+docker compose up -d rabbitmq        # RabbitMQ (desde la raíz)
 cd auditoria-service
 mvn test
 mvn spring-boot:run         # http://localhost:8084

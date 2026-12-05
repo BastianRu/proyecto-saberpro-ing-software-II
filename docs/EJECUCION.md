@@ -4,8 +4,8 @@ Guía para iniciar los servicios que existen en esta iteración. El proyecto man
 
 ## Requisitos
 
-- JDK 17 o superior, Maven 3.8 o superior.
-- Docker Compose para levantar RabbitMQ.
+- Docker y Docker Compose para levantar todo el sistema en contenedores.
+- JDK 17 o superior y Maven 3.8 o superior (solo si se ejecutan los servicios o pruebas manualmente fuera de contenedores).
 - Postman o `curl` para ejecutar manualmente el flujo (ver «Verificación de las pruebas»).
 
 ## Componentes y puertos
@@ -18,13 +18,34 @@ Guía para iniciar los servicios que existen en esta iteración. El proyecto man
 | `auditoria-service` | 8084 | `auditoria.db`; historial consumido de eventos. |
 | RabbitMQ | 5672 | Broker; UI de administración en 15672. |
 
-El único contenedor definido por `docker-compose.yml` es RabbitMQ; los servicios se inician manualmente con Maven. No hay Dockerfiles de aplicaciones.
+`docker-compose.yml` define contenedores para RabbitMQ y los cuatro servicios Spring Boot (cada uno con su `Dockerfile` multi-etapa).
 
-## Orden recomendado
+## Ejecución en contenedores (un solo comando)
+
+Desde la raíz del repositorio:
+
+```bash
+docker compose up -d --build
+```
+
+Este comando construye las imágenes de los cuatro servicios, levanta RabbitMQ, espera su `healthcheck` e inicia `auth-service`, `banco-service`, `revision-service` y `auditoria-service` con los puertos `8081`–`8084`, `5672` y `15672` publicados.
+
+Comandos útiles:
+
+```bash
+docker compose ps              # estado de los contenedores
+docker compose logs -f         # seguimiento de registros
+docker compose down            # detiene los contenedores conservando los datos
+docker compose down -v         # detiene y elimina los volúmenes de datos
+```
+
+## Ejecución local con Maven (opcional)
+
+Si prefieres ejecutar los servicios Java directamente en tu máquina y usar solo RabbitMQ en contenedor:
 
 1. Broker RabbitMQ:
    ```bash
-   docker compose up -d
+   docker compose up -d rabbitmq
    ```
 2. En terminales independientes:
    ```bash
@@ -34,7 +55,7 @@ El único contenedor definido por `docker-compose.yml` es RabbitMQ; los servicio
    cd auditoria-service && mvn spring-boot:run
    ```
 
-Revisión requiere Banco disponible cuando toma una revisión o registra un dictamen. Banco publica eventos al exchange `saberpro.events`; las colas `revision.preguntas` y `auditoria.preguntas` son declaradas por sus servicios consumidores. Banco, Revisión y Auditoría verifican localmente el token firmado por Auth, con el mismo secreto compartido.
+Revisión requiere Banco disponible cuando toma una revisión o registra un dictamen (en Compose usa `REVISION_BANCO_URL=http://banco-service:8082`; en local usa `http://localhost:8082`). Banco publica eventos al exchange `saberpro.events`; las colas `revision.preguntas` y `auditoria.preguntas` son declaradas por sus servicios consumidores. Banco, Revisión y Auditoría verifican localmente el token firmado por Auth, con el mismo secreto compartido.
 
 ## Verificación de las pruebas
 
@@ -50,18 +71,18 @@ La colección de Postman vigente es `postman/saberpro-microservicios.postman_col
 
 ## Archivos de datos y configuración
 
-Cada SQLite se crea en el directorio desde el que se inicia su proceso (valores `jdbc:sqlite:*.db` en los `application.properties` respectivos). Los valores de configuración deben revisarse en:
+En ejecución en contenedores, cada servicio guarda su base SQLite en `/app/data` dentro de su volumen dedicado (`auth-data`, `banco-data`, `revision-data`, `auditoria-data`), y RabbitMQ persiste sus datos en `rabbitmq-data`. En ejecución local con Maven, cada SQLite se crea en el directorio desde el que se inicia su proceso (valores por defecto `jdbc:sqlite:*.db`). Los valores de configuración y variables de entorno admitidas pueden revisarse en:
 
-- `auth-service/src/main/resources/application.properties`
-- `banco-service/src/main/resources/application.properties`
-- `revision-service/src/main/resources/application.properties`
-- `auditoria-service/src/main/resources/application.properties`
+- `auth-service/src/main/resources/application.properties` (`AUTH_DB_URL`, `AUTH_TOKEN_SECRET`)
+- `banco-service/src/main/resources/application.properties` (`BANCO_DB_URL`, `BANCO_SAMPLE_DATA_ENABLED`, `AUTH_TOKEN_SECRET`, `RABBITMQ_*`)
+- `revision-service/src/main/resources/application.properties` (`REVISION_DB_URL`, `REVISION_BANCO_URL`, `AUTH_TOKEN_SECRET`, `RABBITMQ_*`)
+- `auditoria-service/src/main/resources/application.properties` (`AUDITORIA_DB_URL`, `AUTH_TOKEN_SECRET`, `RABBITMQ_*`)
 
 El secreto compartido tiene valor por defecto de desarrollo. Para un entorno no local, el equipo debe acordar su gestión y rotación; esta guía no describe un despliegue productivo.
 
 ## Limitaciones
 
-- No se encontró configuración de escalado horizontal, balanceador, contenedores de aplicación ni prueba de carga.
+- No se encontró configuración de escalado horizontal, balanceador ni prueba de carga.
 - SQLite con una conexión compartida y métodos `synchronized` limita concurrencia y no sustenta evidencia de varias instancias compartiendo archivo.
 - Los listeners de Revisión y Auditoría tienen reintentos locales de hasta 3 intentos, sin cola DLQ declarada. Al agotarse, el mensaje no se reencola indefinidamente (`*.properties`).
 - Si RabbitMQ falla cuando Banco publica, el cambio de negocio puede persistir y el evento perderse; no se encontró Outbox.

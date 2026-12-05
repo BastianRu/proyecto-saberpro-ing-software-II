@@ -158,9 +158,15 @@ y por eventos en RabbitMQ:
 | `auditoria-service` | 8084 | Historial de preguntas a partir de los eventos del Banco |
 
 ```bash
-docker compose up -d                        # RabbitMQ
-cd auth-service && mvn spring-boot:run      # y lo mismo en banco-, revision- y auditoria-service
-mvn javafx:run                              # cliente de escritorio (login contra auth-service)
+docker compose up -d --build                 # RabbitMQ y los cuatro servicios (8081-8084)
+mvn javafx:run                               # cliente de escritorio (login contra auth-service)
+```
+
+Para ejecutar los servicios manualmente con Maven (levantando solo RabbitMQ en contenedor):
+
+```bash
+docker compose up -d rabbitmq
+cd auth-service && mvn spring-boot:run       # y lo mismo en banco-, revision- y auditoria-service
 ```
 
 ## Variables de entorno (secretos y broker)

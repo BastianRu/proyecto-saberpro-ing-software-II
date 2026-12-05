@@ -48,7 +48,7 @@ BORRADOR → PENDIENTE_REVISION → EN_REVISION → APROBADA → PUBLICADA → A
 ## Ejecución
 
 ```bash
-docker compose up -d        # RabbitMQ (desde la raíz del repositorio)
+docker compose up -d rabbitmq        # RabbitMQ (desde la raíz del repositorio)
 cd banco-service
 mvn test
 mvn spring-boot:run         # http://localhost:8082
