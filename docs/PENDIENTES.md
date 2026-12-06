@@ -11,12 +11,12 @@
 ## Pendientes del equipo
 
 1. **Interfaz de escritorio:** migrar las operaciones del Banco desde SQLite local al servicio Banco y evaluar integración de revisión. Actualmente solo el inicio de sesión llama a `auth-service` (`src/main/java/com/unicauca/lisw2t2g08/main/MainApp.java`).
-2. **Entrega fiable de eventos:** el Banco puede guardar la pregunta y perder el evento si RabbitMQ falla; no existe Outbox. Evaluar Outbox y recuperación/reconciliación.
+2. **Entrega fiable de eventos:** el Banco puede guardar la pregunta y perder el evento si RabbitMQ falla; no existe Outbox. Lo mismo ocurre con los eventos de inicio de sesión de Auth (ADR-020). Evaluar Outbox y recuperación/reconciliación.
 3. **Mensajes fallidos:** Revisión y Auditoría reintentan hasta 3 veces y luego descartan sin DLQ (`revision-service/src/main/resources/application.properties`, `auditoria-service/src/main/resources/application.properties`). Definir retención, alerta y recuperación de eventos fallidos.
 4. **Persistencia del broker:** Compose no define volumen para datos de RabbitMQ; una cola durable por sí sola no demuestra retención ante reinicio/pérdida del contenedor. Definir persistencia de despliegue y verificarla.
 5. **Consistencia del flujo de revisión:** si Banco acepta el cambio y falla la persistencia posterior en `revision.db`, ambos servicios pueden quedar en estados distintos. Definir recuperación/reconciliación.
 6. **SQLite y escalabilidad:** las conexiones compartidas y métodos `synchronized` no acreditan despliegue de varias instancias. Definir persistencia operable bajo concurrencia o aceptar/documentar el límite académico.
-7. **Gestión del secreto:** los cuatro servicios comparten un secreto por defecto de desarrollo. Definir inyección segura, rotación y protección en cualquier demostración no local.
+7. **Gestión del secreto:** el secreto ya no tiene valor por defecto ni está en el repositorio (ADR-018); se entrega por entorno. Falta definir custodia y rotación en cualquier demostración no local.
 8. **Alcance HU05:** queda por definir la asignación automática de revisores; el formato de evaluación (HU05.3) está implementado con criterios y escala 1 a 5 por confirmar (ADR-017); ver `docs/decisiones-iteracion-2.md`.
 9. **Esquema temporal del token:** el formato de vencimiento ISO-8601 compartido debe seguir siendo interoperable. Acordar el tratamiento de zonas horarias antes de distribuir servicios en entornos heterogéneos.
 10. **CI y cobertura:** no se encontró `.github/workflows/` ni configuración de cobertura JaCoCo. Definir automatización y umbral si el curso lo exige.

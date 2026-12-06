@@ -11,7 +11,8 @@
 | U-03 | La contraseña requiere al menos 6 caracteres, un dígito, una mayúscula y un carácter especial. | `auth-service/src/main/java/com/unicauca/lisw2t2g08/auth/domain/PasswordPolicy.java`. |
 | U-04 | El token es `base64url(login|ROL|vencimiento).base64url(HMAC-SHA256)`; se verifica localmente en Banco, Revisión y Auditoría con secreto compartido. | `auth-service/.../service/TokenSigner.java`; `*/security/TokenVerifier.java`; propiedades `auth.token.secret`. |
 | U-05 | El token debe llegar como `Authorization: Bearer <token>` y debe ser válido/no expirado. | `banco-service/.../security/BearerAuthFilter.java`; filtros equivalentes de Revisión y Auditoría. |
-| U-06 | Login fallido responde 401 sin distinguir usuario inexistente, inactivo o contraseña errónea; alta duplicada responde 409. | `auth-service/.../service/UserService.java`; `auth-service/.../api/ApiExceptionHandler.java`. |
+| U-06 | Login fallido responde 401 sin distinguir usuario inexistente, inactivo o contraseña errónea (el motivo exacto solo se publica a Auditoría, E-08); alta duplicada responde 409. | `auth-service/.../service/UserService.java`; `auth-service/.../api/ApiExceptionHandler.java`. |
+| U-07 | El secreto del token y la contraseña del broker no tienen valor por defecto ni están escritos en archivos versionados: el servicio no arranca sin `AUTH_TOKEN_SECRET` y Compose se detiene sin `AUTH_TOKEN_SECRET` y `RABBITMQ_PASSWORD`. `scripts/verificar-secretos.sh` lo comprueba. | `*/src/main/resources/application.properties`; `docker-compose.yml`; `.env.example`; ADR-018. |
 
 ## Preguntas
 
@@ -85,7 +86,8 @@ La política se implementa con el patrón Strategy en `banco-service/.../securit
 | Cambiar estado (`PATCH /preguntas/{id}/estado`) | `ADMINISTRADOR`, `AUTOR_PREGUNTAS`, `REVISOR`, limitado por la tabla de permisos por cambio de estado. | `banco-service/.../api/QuestionController.java`; `banco-service/.../security/TransitionAuthorizer.java`. |
 | Consultar preguntas, detalle y estadísticas | Se exige token válido por filtro; no se exige rol específico en el controlador. | `banco-service/.../security/BearerAuthFilter.java`, `QuestionController.java`. |
 | Gestionar revisión (`/revisiones/...`) | Revisor o administrador según operación; validación de rol en el controlador/servicio. | `revision-service/.../api/ReviewController.java`, `revision-service/.../service/ReviewService.java`. |
-| Consultar auditoría | Token válido; no se comparte información de credenciales. | `auditoria-service/.../security/BearerAuthFilter.java`, `.../api/AuditController.java`. |
+| Consultar auditoría de una pregunta (`GET /auditoria/preguntas/{id}`) | Token válido; no se comparte información de credenciales. | `auditoria-service/.../security/BearerAuthFilter.java`, `.../api/AuditController.java`. |
+| Consultar la actividad de un usuario (`GET /auditoria/usuarios/{login}`): accesos y acciones sobre preguntas | Solo `ADMINISTRADOR`; otro rol recibe 403. | `auditoria-service/.../application/UserAuditService.java`; `.../api/UserAuditController.java`. |
 
 ## Formato de evaluación de la revisión (`revision-service`, iteración 3)
 
@@ -126,10 +128,11 @@ La política se implementa con el patrón Strategy en `banco-service/.../securit
 | S-16 | El historial lista solo los simulacros del estudiante autenticado, del más reciente al más antiguo, con fecha, filtros usados y puntaje (si está calificado); el detalle se abre con `GET /simulacros/{id}`. Otro rol recibe 403. | `application/SimulacroService.java` (`history`), `adapter/in/rest/SimulacroController.java` |
 | S-17 | Las estadísticas y reportes consideran solo simulacros calificados. El promedio es el de los porcentajes de cada simulacro, con un decimal; la evolución va en orden cronológico de calificación. | `domain/Performance.java` |
 | S-18 | Un simulacro vencido sin enviar cuenta como calificado con la hora del vencimiento; historial, estadísticas y reportes lo cierran en memoria y no guardan nada. | `application/SimulacroService.java`, `application/PerformanceService.java` |
-| S-19 | El porcentaje por competencia es acertadas sobre presentadas (lo no respondido cuenta como incorrecto). La competencia se evalúa solo si tiene al menos `simulacro.performance.min-answered` respondidas (5 por defecto, provisional); si no, se informa sin porcentaje. | `domain/CompetencePerformance.java`, `domain/Performance.java` |
+| S-19 | El porcentaje por competencia es acertadas sobre presentadas (lo no respondido cuenta como incorrecto). La competencia se evalúa solo si tiene al menos `simulacro.performance.min-answered` respondidas (5 por defecto, provisional); si no, se informa sin porcentaje. | `domain/GroupPerformance.java`, `domain/ResultBreakdown.java` |
 | S-20 | Se destacan la mejor y la peor competencia solo si hay al menos dos evaluadas con porcentajes distintos; un empate se resuelve por orden alfabético. | `domain/Performance.java` |
 | S-21 | `ESTUDIANTE` ve solo sus estadísticas. `DOCENTE` y `ADMINISTRADOR` ven los reportes por estudiante y por competencia; un estudiante, un autor o un revisor reciben 403. El «coordinador» del enunciado lo cubren docente y administrador (por confirmar). | `application/PerformanceService.java` |
 | S-22 | Sin token válido toda función responde 401; un rol o un dueño no permitido recibe 403 y el intento no cambia ningún dato. | `adapter/in/security/BearerAuthFilter.java`, `AccessControlTest` |
+| S-23 | El desglose del desempeño propio por `competencia`, `tema` o `dificultad` (`GET /estadisticas/mias/desglose?por=...`) usa el mismo algoritmo para las tres (Template Method) y las mismas reglas de mínimo y de destacados; una dimensión inválida o ausente responde 400. | `domain/ResultBreakdown.java`, `domain/BreakdownDimension.java` |
 
 Endpoints (todos con `Authorization: Bearer <token>`):
 
@@ -142,6 +145,7 @@ Endpoints (todos con `Authorization: Bearer <token>`):
 | `GET` | `/simulacros` — historial propio | `200`, `401`, `403` |
 | `GET` | `/estadisticas/mias` — cantidad, promedio y evolución | `200`, `401`, `403` |
 | `GET` | `/estadisticas/mias/competencias` — aciertos por competencia, mejor y peor | `200`, `401`, `403` |
+| `GET` | `/estadisticas/mias/desglose?por=competencia\|tema\|dificultad` | `200`, `400`, `401`, `403` |
 | `GET` | `/reportes/estudiantes` — resumen de cada estudiante (docente, administrador) | `200`, `401`, `403` |
 | `GET` | `/reportes/estudiantes/{login}` — detalle de un estudiante por competencia | `200`, `401`, `403` |
 | `GET` | `/reportes/competencias` — competencias de todos los estudiantes juntos | `200`, `401`, `403` |
@@ -157,6 +161,8 @@ Endpoints (todos con `Authorization: Bearer <token>`):
 | E-05 | Consumidores reintentan hasta 3 veces; no se declara cola DLQ. Al agotar, `default-requeue-rejected=false`. | `revision-service/src/main/resources/application.properties`; `auditoria-service/src/main/resources/application.properties`. |
 | E-06 | Banco puede persistir una operación aun cuando falle publicación del evento; no hay Outbox. | `banco-service/.../service/QuestionService.java`. |
 | E-07 | Cada servicio usa una base SQLite propia; no hay FK entre bases de servicios. | `*/config/*Config.java`; `application.properties`; `revision-service/.../config/ReviewConfig.java`; `auditoria-service/.../config/AuditConfig.java`. |
+| E-08 | Auth publica `auth.login-succeeded` o `auth.login-failed` por cada intento de inicio de sesión (usuario, fecha, resultado y motivo; nunca la contraseña); `auditoria.accesos` consume `auth.*`. | `auth-service/.../adapter/out/messaging/RabbitAccessEventPublisher.java`; `auditoria-service/.../config/AmqpConfig.java`; ADR-020. |
+| E-09 | Si no se puede publicar el evento de inicio de sesión, el login sigue su curso (correcto o rechazado); la auditoría no bloquea el acceso. | `auth-service/.../application/UserService.java` (`publishSafely`). |
 
 ## Errores HTTP relevantes
 
@@ -165,7 +171,7 @@ Endpoints (todos con `Authorization: Bearer <token>`):
 | Auth | Registro correcto / login correcto / login inválido / duplicado / petición inválida | 201 / 200 / 401 / 409 / 400 |
 | Banco | Validación fallida / token ausente o incorrecto / rol insuficiente / pregunta inexistente | 422 / 401 / 403 / 404 |
 | Revisión | Token no autorizado / operación no permitida / conflicto de estado / Banco no disponible | 401 / 403 / 409 / 503 |
-| Auditoría | Consulta válida / token inválido | 200 / 401 |
+| Auditoría | Consulta válida / token inválido / rol distinto de administrador en la consulta por usuario | 200 / 401 / 403 |
 | Simulacros | Generado o consultado / solicitud inválida / token inválido / rol o dueño no permitido / simulacro inexistente / calificado o tiempo agotado / no hay suficientes preguntas / Banco sin respuesta | 201 o 200 / 400 / 401 / 403 / 404 / 409 / 422 / 503 |
 
 Fuentes de traducción HTTP: `*/api/ApiExceptionHandler.java` y `*Controller.java`. Los códigos pueden variar según endpoint; consultar contrato de cada servicio antes de depender de ellos.

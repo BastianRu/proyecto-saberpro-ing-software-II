@@ -57,12 +57,11 @@ Variables de configuracion en `src/main/resources/application.properties`:
 |---|---|---|
 | `server.port` | `8081` | Puerto HTTP. |
 | `auth.db.url` | `jdbc:sqlite:auth.db` | Base de datos propia del servicio. |
-| `auth.token.secret` | `dev-secret-cambiar-en-produccion-0123456789` | Secreto compartido con `banco-service`; debe tener al menos 16 caracteres. |
+| `auth.token.secret` | sin valor por defecto (`AUTH_TOKEN_SECRET`, obligatorio) | Secreto compartido con los demás servicios; debe tener al menos 16 caracteres. Si falta, el servicio no arranca. |
 | `auth.token.ttl-minutes` | `60` | Vigencia del token en minutos. |
 
-> En un despliegue real hay que cambiar el secreto y usar el mismo valor en
-> `auth-service` (`auth.token.secret`) y en los otros tres servicios
-> (`auth.token.secret`).
+> Defina `AUTH_TOKEN_SECRET` en el entorno (ver el README de la raíz, «Variables de entorno») y use
+> el mismo valor en `auth-service` y en los demás servicios.
 
 ## Contrato de la API REST
 
@@ -108,6 +107,12 @@ Registra un usuario activo.
 
 - **Errores:** `401` si el usuario no existe, esta inactivo o la contrasena es
   incorrecta. El mensaje es el mismo en los tres casos.
+- **Auditoria:** cada intento (correcto o fallido) se publica como evento
+  `auth.login-succeeded` / `auth.login-failed` en el exchange `saberpro.events`, con
+  usuario, fecha y, si fallo, el motivo (`USUARIO_INEXISTENTE`, `USUARIO_INACTIVO` o
+  `CONTRASENA_INCORRECTA`). Nunca incluye la contrasena. Si RabbitMQ no responde, el
+  login funciona igual y solo se escribe una advertencia en el log. Un administrador
+  consulta el registro en `auditoria-service` (`GET /auditoria/usuarios/{login}`).
 
 El token se envia a los demas servicios como
 `Authorization: Bearer <token>`.

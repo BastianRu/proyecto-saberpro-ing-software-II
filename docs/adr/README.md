@@ -18,5 +18,8 @@ Fechas derivadas del historial Git: cambios de implementación de la arquitectur
 | [ADR-015](ADR-015-resolucion-y-calificacion-de-simulacros.md) | Resolución y calificación de simulacros: reloj desde la generación y calificación diferida | Propuesta | 2026-12-06 |
 | [ADR-016](ADR-016-historial-estadisticas-y-reportes-de-simulacros.md) | Historial, estadísticas y reportes de simulacros: cálculo puro, reportes de solo lectura y roles | Propuesta | 2026-12-06 |
 | [ADR-017](ADR-017-formato-de-evaluacion-de-revision.md) | Formato de evaluación en la revisión por pares: completo por construcción y dentro del dictamen | Propuesta | 2026-12-06 |
+| [ADR-018](ADR-018-secretos-fuera-del-repositorio.md) | Secretos fuera del repositorio: sin valor por defecto, falla rápido y `.env` local | Propuesta | 2026-12-06 |
+| [ADR-019](ADR-019-template-method-desglose-de-resultados.md) | Template Method para desglosar resultados por competencia, tema o dificultad | Propuesta | 2026-12-06 |
+| [ADR-020](ADR-020-auditoria-de-accesos-y-actividad-por-usuario.md) | Auditoría de accesos (login correcto y fallido) y consulta de actividad por usuario | Propuesta | 2026-12-06 |
 
 > El SAD `entregables/sprint-2/SAD_Banco_Preguntas_Iteracion2.pdf`, §8, agrupa D-001 a D-008, pero indica que no existían ADR individuales. Estos archivos formalizan las decisiones ya documentadas; no añaden alternativas nuevas. Ver también `docs/decisiones-iteracion-2.md`.

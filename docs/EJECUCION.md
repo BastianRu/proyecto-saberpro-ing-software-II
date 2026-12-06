@@ -57,7 +57,7 @@ Si prefieres ejecutar los servicios Java directamente en tu máquina y usar solo
    cd simulacro-service && mvn spring-boot:run
    ```
 
-Revisión requiere Banco disponible cuando toma una revisión o registra un dictamen (en Compose usa `REVISION_BANCO_URL=http://banco-service:8082`; en local usa `http://localhost:8082`). Banco publica eventos al exchange `saberpro.events`; las colas `revision.preguntas` y `auditoria.preguntas` son declaradas por sus servicios consumidores. Simulacros no usa RabbitMQ: lee del Banco por REST las preguntas publicadas al generar un simulacro (en Compose usa `SIMULACRO_BANCO_URL=http://banco-service:8082`; en local usa `http://localhost:8082`). Banco, Revisión, Auditoría y Simulacros verifican localmente el token firmado por Auth, con el mismo secreto compartido.
+Revisión requiere Banco disponible cuando toma una revisión o registra un dictamen (en Compose usa `REVISION_BANCO_URL=http://banco-service:8082`; en local usa `http://localhost:8082`). Banco publica eventos al exchange `saberpro.events`; Auth publica en el mismo exchange los inicios de sesión (`auth.login-succeeded` y `auth.login-failed`), por lo que ahora también necesita RabbitMQ (si no responde, el login funciona igual pero ese intento no queda auditado). Las colas `revision.preguntas`, `auditoria.preguntas` y `auditoria.accesos` son declaradas por sus servicios consumidores. Simulacros no usa RabbitMQ: lee del Banco por REST las preguntas publicadas al generar un simulacro (en Compose usa `SIMULACRO_BANCO_URL=http://banco-service:8082`; en local usa `http://localhost:8082`). Banco, Revisión, Auditoría y Simulacros verifican localmente el token firmado por Auth, con el mismo secreto compartido.
 
 ## Verificación de las pruebas
 
@@ -81,7 +81,7 @@ En ejecución en contenedores, cada servicio guarda su base SQLite en `/app/data
 - `auditoria-service/src/main/resources/application.properties` (`AUDITORIA_DB_URL`, `AUTH_TOKEN_SECRET`, `RABBITMQ_*`)
 - `simulacro-service/src/main/resources/application.properties` (`SIMULACRO_DB_URL`, `SIMULACRO_BANCO_URL`, `SIMULACRO_TIME_LIMIT_MINUTES`, `SIMULACRO_MIN_ANSWERED`, `AUTH_TOKEN_SECRET`)
 
-El secreto compartido tiene valor por defecto de desarrollo. Para un entorno no local, el equipo debe acordar su gestión y rotación; esta guía no describe un despliegue productivo.
+`AUTH_TOKEN_SECRET` (y `RABBITMQ_PASSWORD` donde hay broker) no tienen valor por defecto y son obligatorios: sin ellos el servicio no arranca y `docker compose` se detiene con un mensaje. Con Compose se definen en un `.env` copiado de `.env.example` (Git lo ignora); con Maven, exportándolas en la terminal (ver «Variables de entorno» en el README de la raíz). Para un entorno no local, el equipo debe acordar la gestión y rotación del secreto; esta guía no describe un despliegue productivo.
 
 ## Limitaciones
 
