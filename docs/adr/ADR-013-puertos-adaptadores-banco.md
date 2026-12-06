@@ -2,7 +2,7 @@
 
 - **Estado:** Aceptada (implementada)
 - **Fecha:** 2026-12-06 (historial Git: `1cf09ea`)
-- **Escenarios de calidad que respalda:** M1, M2 (ver MiniQAW v3, hoja "5. Refinamiento Entrega 3")
+- **Escenarios de calidad que respalda:** QS15 y QS10 de `docs/escenarios-de-calidad.md`. (Este ADR citaba antes los escenarios M1 y M2 de un «MiniQAW v3», que no está en el repositorio.)
 
 ## Contexto
 
