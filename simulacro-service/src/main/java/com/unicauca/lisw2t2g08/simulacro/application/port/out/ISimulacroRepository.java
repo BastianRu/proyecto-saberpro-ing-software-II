@@ -1,0 +1,15 @@
+package com.unicauca.lisw2t2g08.simulacro.application.port.out;
+
+import java.util.Optional;
+
+import com.unicauca.lisw2t2g08.simulacro.domain.Simulacro;
+
+/** Puerto de salida de persistencia (DIP): el servicio no sabe que detrás hay SQLite. */
+public interface ISimulacroRepository {
+
+    /** Guarda el simulacro completo, con sus preguntas, de forma atómica. */
+    void save(Simulacro simulacro);
+
+    /** @return el simulacro con ese id, si existe. */
+    Optional<Simulacro> findById(String id);
+}

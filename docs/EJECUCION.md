@@ -16,9 +16,10 @@ Guía para iniciar los servicios que existen en esta iteración. El proyecto man
 | `banco-service` | 8082 | `banco.db`; preguntas, validación embebida y estados. |
 | `revision-service` | 8083 | `revision.db`; revisión por pares y llamada REST al Banco. |
 | `auditoria-service` | 8084 | `auditoria.db`; historial consumido de eventos. |
+| `simulacro-service` | 8085 | `simulacro.db`; generación de simulacros con preguntas publicadas (llama por REST al Banco). |
 | RabbitMQ | 5672 | Broker; UI de administración en 15672. |
 
-`docker-compose.yml` define contenedores para RabbitMQ y los cuatro servicios Spring Boot (cada uno con su `Dockerfile` multi-etapa).
+`docker-compose.yml` define contenedores para RabbitMQ y los cinco servicios Spring Boot (cada uno con su `Dockerfile` multi-etapa).
 
 ## Ejecución en contenedores (un solo comando)
 
@@ -28,7 +29,7 @@ Desde la raíz del repositorio:
 docker compose up -d --build
 ```
 
-Este comando construye las imágenes de los cuatro servicios, levanta RabbitMQ, espera su `healthcheck` e inicia `auth-service`, `banco-service`, `revision-service` y `auditoria-service` con los puertos `8081`–`8084`, `5672` y `15672` publicados.
+Este comando construye las imágenes de los cinco servicios, levanta RabbitMQ, espera su `healthcheck` e inicia `auth-service`, `banco-service`, `revision-service`, `auditoria-service` y `simulacro-service` con los puertos `8081`–`8085`, `5672` y `15672` publicados.
 
 Comandos útiles:
 
@@ -53,9 +54,10 @@ Si prefieres ejecutar los servicios Java directamente en tu máquina y usar solo
    cd banco-service && mvn spring-boot:run
    cd revision-service && mvn spring-boot:run
    cd auditoria-service && mvn spring-boot:run
+   cd simulacro-service && mvn spring-boot:run
    ```
 
-Revisión requiere Banco disponible cuando toma una revisión o registra un dictamen (en Compose usa `REVISION_BANCO_URL=http://banco-service:8082`; en local usa `http://localhost:8082`). Banco publica eventos al exchange `saberpro.events`; las colas `revision.preguntas` y `auditoria.preguntas` son declaradas por sus servicios consumidores. Banco, Revisión y Auditoría verifican localmente el token firmado por Auth, con el mismo secreto compartido.
+Revisión requiere Banco disponible cuando toma una revisión o registra un dictamen (en Compose usa `REVISION_BANCO_URL=http://banco-service:8082`; en local usa `http://localhost:8082`). Banco publica eventos al exchange `saberpro.events`; las colas `revision.preguntas` y `auditoria.preguntas` son declaradas por sus servicios consumidores. Simulacros no usa RabbitMQ: lee del Banco por REST las preguntas publicadas al generar un simulacro (en Compose usa `SIMULACRO_BANCO_URL=http://banco-service:8082`; en local usa `http://localhost:8082`). Banco, Revisión, Auditoría y Simulacros verifican localmente el token firmado por Auth, con el mismo secreto compartido.
 
 ## Verificación de las pruebas
 
@@ -71,12 +73,13 @@ La colección de Postman vigente es `postman/saberpro-microservicios.postman_col
 
 ## Archivos de datos y configuración
 
-En ejecución en contenedores, cada servicio guarda su base SQLite en `/app/data` dentro de su volumen dedicado (`auth-data`, `banco-data`, `revision-data`, `auditoria-data`), y RabbitMQ persiste sus datos en `rabbitmq-data`. En ejecución local con Maven, cada SQLite se crea en el directorio desde el que se inicia su proceso (valores por defecto `jdbc:sqlite:*.db`). Los valores de configuración y variables de entorno admitidas pueden revisarse en:
+En ejecución en contenedores, cada servicio guarda su base SQLite en `/app/data` dentro de su volumen dedicado (`auth-data`, `banco-data`, `revision-data`, `auditoria-data`, `simulacro-data`), y RabbitMQ persiste sus datos en `rabbitmq-data`. En ejecución local con Maven, cada SQLite se crea en el directorio desde el que se inicia su proceso (valores por defecto `jdbc:sqlite:*.db`). Los valores de configuración y variables de entorno admitidas pueden revisarse en:
 
 - `auth-service/src/main/resources/application.properties` (`AUTH_DB_URL`, `AUTH_TOKEN_SECRET`)
 - `banco-service/src/main/resources/application.properties` (`BANCO_DB_URL`, `BANCO_SAMPLE_DATA_ENABLED`, `AUTH_TOKEN_SECRET`, `RABBITMQ_*`)
 - `revision-service/src/main/resources/application.properties` (`REVISION_DB_URL`, `REVISION_BANCO_URL`, `AUTH_TOKEN_SECRET`, `RABBITMQ_*`)
 - `auditoria-service/src/main/resources/application.properties` (`AUDITORIA_DB_URL`, `AUTH_TOKEN_SECRET`, `RABBITMQ_*`)
+- `simulacro-service/src/main/resources/application.properties` (`SIMULACRO_DB_URL`, `SIMULACRO_BANCO_URL`, `SIMULACRO_TIME_LIMIT_MINUTES`, `AUTH_TOKEN_SECRET`)
 
 El secreto compartido tiene valor por defecto de desarrollo. Para un entorno no local, el equipo debe acordar su gestión y rotación; esta guía no describe un despliegue productivo.
 

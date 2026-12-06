@@ -2,7 +2,8 @@
 
 > **Aviso de vigencia:** `src/` conserva la **primera iteración** (monolito JavaFX + SQLite).
 > La implementación de la segunda iteración se compone de `auth-service` (8081),
-> `banco-service` (8082), `revision-service` (8083) y `auditoria-service` (8084).
+> `banco-service` (8082), `revision-service` (8083), `auditoria-service` (8084) y
+> `simulacro-service` (8085, iteración 3).
 > La validación estructural se ejecuta como pipeline embebido en `banco-service`; ya
 > no existe `validacion-service`. Cada servicio tiene su propio `pom.xml` y base SQLite.
 > Para iniciar el broker y los servicios, consulta sus README y `docker-compose.yml`.
@@ -147,7 +148,7 @@ crear, modificar, consultar, cambiar estado, historial y estadísticas).
 
 ## Iteración 2: microservicios
 
-El dominio se reparte en cuatro servicios Spring Boot (base de datos SQLite propia cada uno) que se comunican por REST
+El dominio se reparte en cinco servicios Spring Boot (base de datos SQLite propia cada uno) que se comunican por REST
 y por eventos en RabbitMQ:
 
 | Servicio | Puerto | Responsabilidad |
@@ -156,9 +157,10 @@ y por eventos en RabbitMQ:
 | `banco-service` | 8082 | Preguntas, validación estructural embebida, ciclo de vida (patrón State), roles |
 | `revision-service` | 8083 | Revisión por pares; ejecuta aprobar/rechazar en el Banco |
 | `auditoria-service` | 8084 | Historial de preguntas a partir de los eventos del Banco |
+| `simulacro-service` | 8085 | Simulacros: genera un simulacro con preguntas publicadas elegidas al azar (patrones Strategy y Builder) |
 
 ```bash
-docker compose up -d --build                 # RabbitMQ y los cuatro servicios (8081-8084)
+docker compose up -d --build                 # RabbitMQ y los cinco servicios (8081-8085)
 mvn javafx:run                               # cliente de escritorio (login contra auth-service)
 ```
 

@@ -1,4 +1,4 @@
-# Sistema completo en contenedores: RabbitMQ y los cuatro microservicios Spring Boot.
+# Sistema completo en contenedores: RabbitMQ y los cinco microservicios Spring Boot.
 # Levantar todo:  docker compose up -d --build
 # Panel RabbitMQ: http://localhost:15672 (guest / guest por defecto)
 services:
@@ -87,9 +87,25 @@ services:
       rabbitmq:
         condition: service_healthy
 
+  simulacro-service:
+    build:
+      context: ./simulacro-service
+    environment:
+      SIMULACRO_DB_URL: jdbc:sqlite:/app/data/simulacro.db
+      SIMULACRO_BANCO_URL: http://banco-service:8082
+      AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:-dev-secret-cambiar-en-produccion-0123456789}
+    ports:
+      - "8085:8085"
+    volumes:
+      - simulacro-data:/app/data
+    depends_on:
+      banco-service:
+        condition: service_started
+
 volumes:
   rabbitmq-data:
   auth-data:
   banco-data:
   revision-data:
   auditoria-data:
+  simulacro-data:

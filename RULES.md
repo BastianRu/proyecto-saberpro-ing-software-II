@@ -87,6 +87,23 @@ La política se implementa con el patrón Strategy en `banco-service/.../securit
 | Gestionar revisión (`/revisiones/...`) | Revisor o administrador según operación; validación de rol en el controlador/servicio. | `revision-service/.../api/ReviewController.java`, `revision-service/.../service/ReviewService.java`. |
 | Consultar auditoría | Token válido; no se comparte información de credenciales. | `auditoria-service/.../security/BearerAuthFilter.java`, `.../api/AuditController.java`. |
 
+## Simulacros (`simulacro-service`, iteración 3)
+
+> **Fuente:** código de `simulacro-service` en la rama `refactor/hexagonal-puertos-adaptadores`; rutas relativas a `simulacro-service/src/main/java/com/unicauca/lisw2t2g08/simulacro/`. Ver `docs/adr/ADR-014-simulacro-service-strategy-builder.md`.
+
+| Código | Regla comprobable | Dónde se aplica |
+|---|---|---|
+| S-01 | Solo el rol `ESTUDIANTE` genera simulacros; cualquier otro rol recibe 403 sin que se llame al Banco. | `application/SimulacroService.java` |
+| S-02 | Solo se usan preguntas en estado `PUBLICADA`, leídas del Banco con el token del estudiante; una pregunta no publicada que llegue por error se descarta. | `adapter/out/client/RestQuestionBankClient.java` |
+| S-03 | Los filtros competencia, tema y dificultad son opcionales, se usan solos o combinados (todos deben cumplirse) y la comparación de texto ignora mayúsculas y espacios en los extremos. | `domain/SimulacroFilter.java`, `domain/*Criterion.java` |
+| S-04 | La cantidad es obligatoria y mayor que cero; la dificultad válida es `BAJA`, `MEDIA` o `ALTA`. Una solicitud inválida responde 400 antes de llamar al Banco. | `domain/SimulacroBuilder.java` (`ensureComplete`), `application/SimulacroService.java` |
+| S-05 | Las preguntas se eligen al azar y ninguna se repite dentro del mismo simulacro. | `domain/SimulacroBuilder.java` (`build`), `domain/Simulacro.java` |
+| S-06 | Si las preguntas publicadas que cumplen los filtros son menos que la cantidad pedida, responde 422 con `requested` y `available` y no se guarda nada. | `domain/InsufficientQuestionsException.java`, `adapter/in/rest/ApiExceptionHandler.java` |
+| S-07 | El simulacro guarda una copia de cada pregunta con su opción correcta; la respuesta al estudiante no incluye `correctIndex` ni la justificación. | `adapter/out/persistence/SQLiteSimulacroRepository.java`, `adapter/in/rest/SimulacroController.java` |
+| S-08 | El tiempo máximo es el de `simulacro.time-limit-minutes` (60 por defecto); es un valor provisional por confirmar. | `config/SimulacroConfig.java`, `application.properties` |
+
+Endpoint: `POST /simulacros` con `{"competence","topic","difficulty","quantity"}` (los tres filtros son opcionales). Respuestas: `201`, `400`, `401`, `403`, `422`, `503` (Banco sin respuesta).
+
 ## Eventos y persistencia
 
 | Código | Regla comprobable | Dónde se aplica |
@@ -107,6 +124,7 @@ La política se implementa con el patrón Strategy en `banco-service/.../securit
 | Banco | Validación fallida / token ausente o incorrecto / rol insuficiente / pregunta inexistente | 422 / 401 / 403 / 404 |
 | Revisión | Token no autorizado / operación no permitida / conflicto de estado / Banco no disponible | 401 / 403 / 409 / 503 |
 | Auditoría | Consulta válida / token inválido | 200 / 401 |
+| Simulacros | Generado / solicitud inválida / token inválido / rol no permitido / no hay suficientes preguntas / Banco sin respuesta | 201 / 400 / 401 / 403 / 422 / 503 |
 
 Fuentes de traducción HTTP: `*/api/ApiExceptionHandler.java` y `*Controller.java`. Los códigos pueden variar según endpoint; consultar contrato de cada servicio antes de depender de ellos.
 
@@ -119,3 +137,4 @@ Fuentes de traducción HTTP: `*/api/ApiExceptionHandler.java` y `*Controller.jav
 5. Gestión y rotación del secreto fuera de un entorno de desarrollo.
 6. Reglas académicas adicionales de calidad pedagógica no comprobables en los filtros actuales.
 7. Validar con el profesor cuáles patrones de diseño cuentan como «los vistos».
+8. Duración del simulacro y si hay un máximo de preguntas por simulacro (HU06.1 y HU06.2 las marcan «confirmar»).

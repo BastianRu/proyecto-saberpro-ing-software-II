@@ -14,5 +14,6 @@ Fechas derivadas del historial Git: cambios de implementación de la arquitectur
 | [ADR-008](ADR-008-topologia-eventos-idempotencia.md) | Topología topic e idempotencia | Aceptada | 2026-11-19 |
 | [ADR-009](ADR-009-cliente-escritorio-pendiente.md) | Cliente de escritorio aún local | Aceptada (limitación documentada) | 2026-11-18 |
 | [ADR-010](ADR-010-autorizacion-transiciones-por-rol.md) | Autorización de cambios de estado por rol con Strategy | Propuesta | 2026-11-27 |
+| [ADR-014](ADR-014-simulacro-service-strategy-builder.md) | Servicio de simulacros con Strategy y Builder | Propuesta | 2026-12-06 |
 
 > El SAD `entregables/sprint-2/SAD_Banco_Preguntas_Iteracion2.pdf`, §8, agrupa D-001 a D-008, pero indica que no existían ADR individuales. Estos archivos formalizan las decisiones ya documentadas; no añaden alternativas nuevas. Ver también `docs/decisiones-iteracion-2.md`.
