@@ -10,7 +10,7 @@
 >
 > Documentación e índice de archivos: [`docs/README.md`](docs/README.md).
 > Decisiones vigentes: [`docs/decisiones-iteracion-2.md`](docs/decisiones-iteracion-2.md).
-> **SAD de entrega del Sprint 2:** [`entregables/sprint-2/SAD_Banco_Preguntas_Iteracion2.pdf`](entregables/sprint-2/SAD_Banco_Preguntas_Iteracion2.pdf) (fuente editable en la misma carpeta).
+> **SAD vigente (Sprint 3):** [`entregables/sprint-3/SAD_Banco_Preguntas_Iteracion3.pdf`](entregables/sprint-3/SAD_Banco_Preguntas_Iteracion3.pdf). Su fuente está en `docs/sad/` y se regenera con `python3 scripts/generar-sad.py`. El SAD de la iteración 2 (cuatro servicios) se conserva en `entregables/historico/` y ya no describe la arquitectura vigente.
 
 La primera iteración es una aplicación de escritorio en Java (JavaFX + SQLite)
 construida siguiendo los principios SOLID, con Inversión de Dependencias como

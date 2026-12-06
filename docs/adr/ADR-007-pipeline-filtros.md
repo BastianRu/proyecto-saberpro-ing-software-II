@@ -5,7 +5,7 @@
 
 ## Contexto
 
-La validación estructural consta de reglas separadas y ordenadas. La decisión inicial de patrones y la decisión final de iteración 2 identifican Pipeline/Tuberías y Filtros; véanse `docs/Decisiones_Tecnicas_Banco_Preguntas_Saber_Pro.pdf`, sección de validación y `docs/decisiones-iteracion-2.md`, §2.
+La validación estructural consta de reglas separadas y ordenadas. La decisión inicial de patrones y la decisión final de iteración 2 identifican Pipeline/Tuberías y Filtros; véanse `docs/historico/Decisiones_Tecnicas_Banco_Preguntas_Saber_Pro.pdf`, sección de validación y `docs/decisiones-iteracion-2.md`, §2.
 
 ## Decisión
 

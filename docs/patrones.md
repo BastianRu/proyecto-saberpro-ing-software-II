@@ -73,4 +73,4 @@ Ficha de cada patrón GoF nuevo: el problema que resuelve, la solución, las cla
 
 ## Pendiente
 
-El SAD (`entregables/sprint-2/SAD_Banco_Preguntas_Iteracion2.pdf`) todavía no referencia estos patrones: su actualización a la iteración 3 corresponde a SCRUM-72 y debe citar este documento y los ADR-014 y ADR-019.
+El SAD de la iteración 3 (`entregables/sprint-3/SAD_Banco_Preguntas_Iteracion3.pdf`, §6.5) referencia estos patrones y cita este documento y los ADR-010, ADR-014, ADR-019 y ADR-021.

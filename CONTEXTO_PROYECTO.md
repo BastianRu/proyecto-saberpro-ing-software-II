@@ -339,8 +339,8 @@ proyecto-saberpro-ing-software-II/
 ├── docker-compose.yml                  # RabbitMQ
 │
 ├── docs/                               # Documentación de Diseño y Arquitectura
-│   ├── Decisiones_Tecnicas_...pdf      # Justificación técnica de alternativas elegidas y descartadas
-│   ├── Documento_Arquitectura_...pdf   # Documento C4, Modelo 4+1, Usabilidad, Pruebas
+│   ├── historico/                      # PDFs de iteraciones anteriores (ya no describen la arquitectura vigente)
+│   ├── sad/                            # Fuente del SAD vigente (se genera con scripts/generar-sad.py)
 │   └── MiniQAW_...xlsx                 # Atributos de calidad y escenarios QAW
 │
 ├── src/                                # Monolito Inicial y Cliente Desktop JavaFX

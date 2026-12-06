@@ -5,7 +5,7 @@
 
 ## Contexto
 
-El diseño inicial proponía validación estructural como servicio independiente. El SAD recoge la validación embebida en D-002 (`entregables/sprint-2/SAD_Banco_Preguntas_Iteracion2.pdf`, §8); `docs/decisiones-iteracion-2.md`, §§2–3 explica que el pipeline es una función sobre el borrador y la llamada de red agregaba dependencia y punto de fallo.
+El diseño inicial proponía validación estructural como servicio independiente. El SAD de la iteración 2 recoge la validación embebida en D-002 (`entregables/historico/sprint-2/SAD_Banco_Preguntas_Iteracion2.pdf`, §8); `docs/decisiones-iteracion-2.md`, §§2–3 explica que el pipeline es una función sobre el borrador y la llamada de red agregaba dependencia y punto de fallo.
 
 ## Decisión
 
@@ -13,7 +13,7 @@ Ejecutar localmente en `banco-service` la secuencia de siete filtros de `banco-s
 
 ## Alternativas consideradas
 
-Servicio independiente invocado por REST, documentado como diseño inicial (`docs/Decisiones_Tecnicas_Banco_Preguntas_Saber_Pro.pdf`; `docs/decisiones-iteracion-2.md`, §2), frente al pipeline embebido final.
+Servicio independiente invocado por REST, documentado como diseño inicial (`docs/historico/Decisiones_Tecnicas_Banco_Preguntas_Saber_Pro.pdf`; `docs/decisiones-iteracion-2.md`, §2), frente al pipeline embebido final.
 
 ## Consecuencias
 

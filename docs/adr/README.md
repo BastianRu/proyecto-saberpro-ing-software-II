@@ -1,6 +1,6 @@
 # Índice de Architecture Decision Records
 
-Fechas derivadas del historial Git: cambios de implementación de la arquitectura final del 2026-11-19 (`e5668ce` y commits asociados); cliente JavaFX integrado el 2026-11-18 (`f70ec09`); SAD de referencia actualizado el 2026-11-20 (`feac29b`); decisiones de la iteración 3 (ADR-013 a ADR-022) en los commits del 2026-12-06 que cada archivo cita en su campo Fecha. Cada ADR de la iteración 3 se registró en el commit que implementa la decisión o en el de documentación inmediatamente posterior (ADR-021 y ADR-022); el hash citado es el de la implementación. Las decisiones iniciales se contrastan con `docs/Decisiones_Tecnicas_Banco_Preguntas_Saber_Pro.pdf`.
+Fechas derivadas del historial Git: cambios de implementación de la arquitectura final del 2026-11-19 (`e5668ce` y commits asociados); cliente JavaFX integrado el 2026-11-18 (`f70ec09`); SAD de referencia actualizado el 2026-11-20 (`feac29b`); decisiones de la iteración 3 (ADR-013 a ADR-022) en los commits del 2026-12-06 que cada archivo cita en su campo Fecha. Cada ADR de la iteración 3 se registró en el commit que implementa la decisión o en el de documentación inmediatamente posterior (ADR-021 y ADR-022); el hash citado es el de la implementación. Las decisiones iniciales se contrastan con `docs/historico/Decisiones_Tecnicas_Banco_Preguntas_Saber_Pro.pdf`.
 
 | ADR | Decisión | Estado | Fecha |
 |---|---|---|---|
@@ -27,4 +27,4 @@ Fechas derivadas del historial Git: cambios de implementación de la arquitectur
 
 > **Numeración:** no existen ADR-011 ni ADR-012; no hay rastro de ellos en el repositorio ni en su historial, así que son números sin uso y no se reasignan para no romper referencias.
 
-> El SAD `entregables/sprint-2/SAD_Banco_Preguntas_Iteracion2.pdf`, §8, agrupa D-001 a D-008, pero indica que no existían ADR individuales. Estos archivos formalizan las decisiones ya documentadas; no añaden alternativas nuevas. Ver también `docs/decisiones-iteracion-2.md`.
+> El SAD de la iteración 2 (histórico, `entregables/historico/sprint-2/SAD_Banco_Preguntas_Iteracion2.pdf`), §8, agrupa D-001 a D-008, pero indica que no existían ADR individuales. Estos archivos formalizan las decisiones ya documentadas; no añaden alternativas nuevas. Ver también `docs/decisiones-iteracion-2.md`.
