@@ -10,6 +10,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import com.unicauca.lisw2t2g08.revision.domain.CriterionRating;
+import com.unicauca.lisw2t2g08.revision.domain.EvaluationCriterion;
+import com.unicauca.lisw2t2g08.revision.domain.EvaluationForm;
 import com.unicauca.lisw2t2g08.revision.domain.Review;
 import com.unicauca.lisw2t2g08.revision.domain.ReviewDecision;
 import com.unicauca.lisw2t2g08.revision.domain.ReviewStatus;
@@ -87,8 +90,28 @@ public class SQLiteReviewRepository implements IReviewRepository {
         return query("SELECT * FROM reviews WHERE question_id = ? ORDER BY requested_at, id", questionId);
     }
 
+    /** Actualiza la revisión y su formato de evaluación en una sola transacción: o se guarda todo o nada. */
     @Override
     public synchronized void update(Review review) {
+        try {
+            boolean previousAutoCommit = connection.getAutoCommit();
+            connection.setAutoCommit(false);
+            try {
+                updateReview(review);
+                saveEvaluation(review);
+                connection.commit();
+            } catch (SQLException e) {
+                connection.rollback();
+                throw e;
+            } finally {
+                connection.setAutoCommit(previousAutoCommit);
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Error al actualizar la revisión " + review.getId(), e);
+        }
+    }
+
+    private void updateReview(Review review) throws SQLException {
         String sql = "UPDATE reviews SET status = ?, reviewer = ?, started_at = ?, decision = ?,"
                 + " observations = ?, completed_at = ? WHERE id = ?";
         try (PreparedStatement ps = connection.prepareStatement(sql)) {
@@ -100,8 +123,29 @@ public class SQLiteReviewRepository implements IReviewRepository {
             ps.setString(6, review.getCompletedAt() == null ? null : review.getCompletedAt().toString());
             ps.setLong(7, review.getId());
             ps.executeUpdate();
-        } catch (SQLException e) {
-            throw new RuntimeException("Error al actualizar la revisión " + review.getId(), e);
+        }
+    }
+
+    // Reemplaza las filas del formato por las actuales (el formato solo se fija al completar la revisión)
+    private void saveEvaluation(Review review) throws SQLException {
+        EvaluationForm form = review.getEvaluation();
+        if (form == null) {
+            return;
+        }
+        try (PreparedStatement ps = connection.prepareStatement("DELETE FROM review_evaluations WHERE review_id = ?")) {
+            ps.setLong(1, review.getId());
+            ps.executeUpdate();
+        }
+        try (PreparedStatement ps = connection.prepareStatement(
+                "INSERT INTO review_evaluations (review_id, criterion, rating, observations) VALUES (?, ?, ?, ?)")) {
+            for (CriterionRating rating : form.ratings()) {
+                ps.setLong(1, review.getId());
+                ps.setString(2, rating.criterion().name());
+                ps.setInt(3, rating.rating());
+                ps.setString(4, rating.observations());
+                ps.addBatch();
+            }
+            ps.executeBatch();
         }
     }
 
@@ -136,12 +180,29 @@ public class SQLiteReviewRepository implements IReviewRepository {
         return reviews;
     }
 
-    private static Review map(ResultSet rs) throws SQLException {
-        return new Review(rs.getLong("id"), rs.getString("question_id"), rs.getString("requested_by"),
+    private Review map(ResultSet rs) throws SQLException {
+        long id = rs.getLong("id");
+        return new Review(id, rs.getString("question_id"), rs.getString("requested_by"),
                 Instant.parse(rs.getString("requested_at")), ReviewStatus.valueOf(rs.getString("status")),
                 rs.getString("reviewer"), instant(rs.getString("started_at")),
                 rs.getString("decision") == null ? null : ReviewDecision.valueOf(rs.getString("decision")),
-                rs.getString("observations"), instant(rs.getString("completed_at")));
+                rs.getString("observations"), instant(rs.getString("completed_at")), evaluationOf(id));
+    }
+
+    // Formato diligenciado de la revisión, o null si no tiene (pendiente, en curso o anterior al formato)
+    private EvaluationForm evaluationOf(long reviewId) throws SQLException {
+        List<CriterionRating> ratings = new ArrayList<>();
+        try (PreparedStatement ps = connection.prepareStatement(
+                "SELECT criterion, rating, observations FROM review_evaluations WHERE review_id = ?")) {
+            ps.setLong(1, reviewId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    ratings.add(new CriterionRating(EvaluationCriterion.valueOf(rs.getString("criterion")),
+                            rs.getInt("rating"), rs.getString("observations")));
+                }
+            }
+        }
+        return ratings.isEmpty() ? null : EvaluationForm.of(ratings);
     }
 
     private static Instant instant(String value) {

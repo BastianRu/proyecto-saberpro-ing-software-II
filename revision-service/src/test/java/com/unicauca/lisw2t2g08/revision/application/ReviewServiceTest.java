@@ -1,6 +1,7 @@
 package com.unicauca.lisw2t2g08.revision.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -15,6 +16,10 @@ import org.junit.jupiter.api.Test;
 
 import com.unicauca.lisw2t2g08.revision.adapter.out.persistence.SQLiteReviewRepository;
 import com.unicauca.lisw2t2g08.revision.config.ReviewConfig;
+import com.unicauca.lisw2t2g08.revision.domain.CriterionRating;
+import com.unicauca.lisw2t2g08.revision.domain.EvaluationCriterion;
+import com.unicauca.lisw2t2g08.revision.domain.EvaluationForm;
+import com.unicauca.lisw2t2g08.revision.domain.Evaluations;
 import com.unicauca.lisw2t2g08.revision.domain.ForbiddenOperationException;
 import com.unicauca.lisw2t2g08.revision.domain.InvalidReviewOperationException;
 import com.unicauca.lisw2t2g08.revision.domain.Review;
@@ -141,7 +146,7 @@ class ReviewServiceTest {
         Review review = submitted("P-001");
         service.take(review.getId(), beto);
 
-        Review done = service.submitVerdict(review.getId(), beto, ReviewDecision.APROBAR, null);
+        Review done = service.submitVerdict(review.getId(), beto, ReviewDecision.APROBAR, null, Evaluations.complete());
 
         assertEquals(ReviewStatus.COMPLETADA, done.getStatus());
         assertEquals("APROBADA", banco.calls.get(1).targetState());
@@ -154,7 +159,7 @@ class ReviewServiceTest {
         banco.calls.clear();
 
         assertThrows(IllegalArgumentException.class,
-                () -> service.submitVerdict(review.getId(), beto, ReviewDecision.RECHAZAR, ""));
+                () -> service.submitVerdict(review.getId(), beto, ReviewDecision.RECHAZAR, "", Evaluations.complete()));
 
         assertTrue(banco.calls.isEmpty());
         assertEquals(ReviewStatus.EN_CURSO, service.get(review.getId()).getStatus());
@@ -167,14 +172,14 @@ class ReviewServiceTest {
         AuthenticatedUser carla = new AuthenticatedUser("carla", "REVISOR", "t");
 
         assertThrows(ForbiddenOperationException.class,
-                () -> service.submitVerdict(review.getId(), carla, ReviewDecision.APROBAR, null));
+                () -> service.submitVerdict(review.getId(), carla, ReviewDecision.APROBAR, null, Evaluations.complete()));
     }
 
     @Test
     void noSeEmiteDictamenSobreUnaRevisionPendiente() {
         Review review = submitted("P-001");
         assertThrows(InvalidReviewOperationException.class,
-                () -> service.submitVerdict(review.getId(), beto, ReviewDecision.APROBAR, null));
+                () -> service.submitVerdict(review.getId(), beto, ReviewDecision.APROBAR, null, Evaluations.complete()));
     }
 
     @Test
@@ -186,5 +191,62 @@ class ReviewServiceTest {
         assertEquals(1, service.list(ReviewStatus.PENDIENTE).size());
         assertEquals(1, service.list(ReviewStatus.EN_CURSO).size());
         assertEquals(2, service.list(null).size());
+    }
+
+    // ---- HU05.3: formato de evaluación
+
+    @Test
+    void sinFormatoNoSeApruebaNiSeRechazaYElBancoNoSeEntera() {
+        Review review = submitted("P-001");
+        service.take(review.getId(), beto);
+        banco.calls.clear();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.submitVerdict(review.getId(), beto, ReviewDecision.APROBAR, null, null));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.submitVerdict(review.getId(), beto, ReviewDecision.RECHAZAR, "Mal", null));
+
+        assertTrue(banco.calls.isEmpty(), "sin formato la pregunta no debe cambiar de estado en el Banco");
+        assertEquals(ReviewStatus.EN_CURSO, service.get(review.getId()).getStatus());
+    }
+
+    @Test
+    void elFormatoQuedaEnElHistorialDeRevisionesDeLaPregunta() {
+        Review review = submitted("P-001");
+        service.take(review.getId(), beto);
+        EvaluationForm form = EvaluationForm.of(java.util.Arrays.stream(EvaluationCriterion.values())
+                .map(c -> new CriterionRating(c, c.ordinal() + 1, c == EvaluationCriterion.CLARIDAD ? "Ambigua" : null))
+                .toList());
+
+        service.submitVerdict(review.getId(), beto, ReviewDecision.RECHAZAR, "Reformular el enunciado", form);
+
+        Review fromHistory = service.historyOf("P-001").get(0);
+        assertEquals(form, fromHistory.getEvaluation());
+        assertEquals("Ambigua", fromHistory.getEvaluation().ratingOf(EvaluationCriterion.CLARIDAD).observations());
+        assertEquals(4, fromHistory.getEvaluation().ratingOf(EvaluationCriterion.CORRECCION_CONCEPTUAL).rating());
+    }
+
+    @Test
+    void siElBancoRechazaElDictamenElFormatoNoQuedaGuardado() {
+        Review review = submitted("P-001");
+        service.take(review.getId(), beto);
+        banco.failWith = new BancoRejectedException("Transición no permitida");
+
+        assertThrows(BancoRejectedException.class,
+                () -> service.submitVerdict(review.getId(), beto, ReviewDecision.APROBAR, null, Evaluations.complete()));
+
+        assertEquals(ReviewStatus.EN_CURSO, service.get(review.getId()).getStatus());
+        assertNull(service.get(review.getId()).getEvaluation());
+    }
+
+    @Test
+    void alAprobarSinObservacionesElFormatoBasta() {
+        Review review = submitted("P-001");
+        service.take(review.getId(), beto);
+
+        Review done = service.submitVerdict(review.getId(), beto, ReviewDecision.APROBAR, null, Evaluations.uniform(5));
+
+        assertEquals(ReviewStatus.COMPLETADA, done.getStatus());
+        assertEquals(Evaluations.uniform(5), service.get(review.getId()).getEvaluation());
     }
 }

@@ -27,6 +27,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.unicauca.lisw2t2g08.revision.application.port.in.QuestionStateMessage;
+import com.unicauca.lisw2t2g08.revision.domain.Evaluations;
 import com.unicauca.lisw2t2g08.revision.application.BancoRejectedException;
 import com.unicauca.lisw2t2g08.revision.application.FakeBancoClient;
 import com.unicauca.lisw2t2g08.revision.application.port.out.IBancoClient;
@@ -97,7 +98,7 @@ class ReviewControllerTest {
                 .andExpect(jsonPath("$.status").value("EN_CURSO"))
                 .andExpect(jsonPath("$.reviewer").value("beto"));
         mvc.perform(post("/revisiones/" + id + "/dictamen").header("Authorization", bearer("beto", "REVISOR"))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"APROBAR\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"APROBAR\",\"evaluation\":" + Evaluations.JSON + "}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("COMPLETADA"))
                 .andExpect(jsonPath("$.decision").value("APROBAR"));
@@ -112,7 +113,7 @@ class ReviewControllerTest {
         mvc.perform(post("/revisiones/" + id + "/tomar").header("Authorization", bearer("beto", "REVISOR")));
 
         mvc.perform(post("/revisiones/" + id + "/dictamen").header("Authorization", bearer("beto", "REVISOR"))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"RECHAZAR\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"RECHAZAR\",\"evaluation\":" + Evaluations.JSON + "}"))
                 .andExpect(status().isBadRequest());
     }
 
@@ -168,5 +169,131 @@ class ReviewControllerTest {
     void estadoInvalidoEnElFiltroEs400() throws Exception {
         mvc.perform(get("/revisiones").param("status", "XYZ").header("Authorization", bearer("beto", "REVISOR")))
                 .andExpect(status().isBadRequest());
+    }
+
+    // ---- HU05.3: formato de evaluación
+
+    private long inProgressReview(String question) throws Exception {
+        long id = pendingReview(question);
+        mvc.perform(post("/revisiones/" + id + "/tomar").header("Authorization", bearer("beto", "REVISOR")))
+                .andExpect(status().isOk());
+        banco.calls.clear();
+        return id;
+    }
+
+    private org.springframework.test.web.servlet.ResultActions verdict(long id, String body) throws Exception {
+        return mvc.perform(post("/revisiones/" + id + "/dictamen").header("Authorization", bearer("beto", "REVISOR"))
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    @Test
+    void elFormatoPublicaLosCriteriosYLaEscala() throws Exception {
+        mvc.perform(get("/revisiones/formato").header("Authorization", bearer("beto", "REVISOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.minRating").value(1))
+                .andExpect(jsonPath("$.maxRating").value(5))
+                .andExpect(jsonPath("$.criteria.length()").value(4))
+                .andExpect(jsonPath("$.criteria[0].criterion").value("CLARIDAD"))
+                .andExpect(jsonPath("$.criteria[1].criterion").value("DISTRACTORES"))
+                .andExpect(jsonPath("$.criteria[2].criterion").value("COHERENCIA"))
+                .andExpect(jsonPath("$.criteria[3].criterion").value("CORRECCION_CONCEPTUAL"))
+                .andExpect(jsonPath("$.criteria[0].label").value("Claridad de la pregunta"));
+    }
+
+    @Test
+    void sinFormatoNoSeApruebaEs400YElBancoNoSeEntera() throws Exception {
+        long id = inProgressReview("P-200");
+
+        verdict(id, "{\"decision\":\"APROBAR\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("formato de evaluación")));
+
+        org.junit.jupiter.api.Assertions.assertTrue(banco.calls.isEmpty());
+        mvc.perform(get("/revisiones/" + id).header("Authorization", bearer("beto", "REVISOR")))
+                .andExpect(jsonPath("$.status").value("EN_CURSO"));
+    }
+
+    @Test
+    void sinFormatoNoSeRechazaEs400() throws Exception {
+        long id = inProgressReview("P-201");
+
+        verdict(id, "{\"decision\":\"RECHAZAR\",\"observations\":\"Mal\"}").andExpect(status().isBadRequest());
+
+        org.junit.jupiter.api.Assertions.assertTrue(banco.calls.isEmpty());
+    }
+
+    @Test
+    void unFormatoIncompletoEs400YDiceQueCriterioFalta() throws Exception {
+        long id = inProgressReview("P-202");
+
+        verdict(id, "{\"decision\":\"APROBAR\",\"evaluation\":[{\"criterion\":\"CLARIDAD\",\"rating\":5}]}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("DISTRACTORES")));
+
+        org.junit.jupiter.api.Assertions.assertTrue(banco.calls.isEmpty());
+    }
+
+    @Test
+    void unaValoracionFueraDeEscalaOSinPuntajeEs400() throws Exception {
+        long id = inProgressReview("P-203");
+        String outOfRange = Evaluations.JSON.replace("\"CLARIDAD\",\"rating\":4", "\"CLARIDAD\",\"rating\":9");
+        String noRating = Evaluations.JSON.replace("\"CLARIDAD\",\"rating\":4", "\"CLARIDAD\"");
+        String unknownCriterion = Evaluations.JSON.replace("CLARIDAD", "ORTOGRAFIA");
+
+        for (String evaluation : new String[] {outOfRange, noRating, unknownCriterion}) {
+            verdict(id, "{\"decision\":\"APROBAR\",\"evaluation\":" + evaluation + "}")
+                    .andExpect(status().isBadRequest());
+        }
+        org.junit.jupiter.api.Assertions.assertTrue(banco.calls.isEmpty());
+    }
+
+    @Test
+    void rechazarSigueExigiendoObservacionesConElFormatoCompleto() throws Exception {
+        long id = inProgressReview("P-204");
+
+        verdict(id, "{\"decision\":\"RECHAZAR\",\"evaluation\":" + Evaluations.JSON + "}")
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void elFormatoDiligenciadoQuedaEnLaRespuestaYEnElHistorialDeLaPregunta() throws Exception {
+        long id = inProgressReview("P-205");
+        String evaluation = "[{\"criterion\":\"CLARIDAD\",\"rating\":2,\"observations\":\"Ambigua\"},"
+                + "{\"criterion\":\"DISTRACTORES\",\"rating\":4},"
+                + "{\"criterion\":\"COHERENCIA\",\"rating\":3},"
+                + "{\"criterion\":\"CORRECCION_CONCEPTUAL\",\"rating\":5}]";
+
+        verdict(id, "{\"decision\":\"RECHAZAR\",\"observations\":\"Reformular\",\"evaluation\":" + evaluation + "}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETADA"))
+                .andExpect(jsonPath("$.evaluation.length()").value(4))
+                .andExpect(jsonPath("$.evaluation[0].criterion").value("CLARIDAD"))
+                .andExpect(jsonPath("$.evaluation[0].rating").value(2))
+                .andExpect(jsonPath("$.evaluation[0].observations").value("Ambigua"));
+
+        mvc.perform(get("/revisiones/preguntas/P-205").header("Authorization", bearer("beto", "REVISOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].evaluation.length()").value(4))
+                .andExpect(jsonPath("$[0].evaluation[3].criterion").value("CORRECCION_CONCEPTUAL"))
+                .andExpect(jsonPath("$[0].evaluation[3].rating").value(5))
+                // la observación de un criterio sin comentario no sale
+                .andExpect(jsonPath("$[0].evaluation[1]", org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.hasKey("observations"))));
+    }
+
+    @Test
+    void unaRevisionSinCompletarNoMuestraFormato() throws Exception {
+        long id = pendingReview("P-206");
+
+        mvc.perform(get("/revisiones/" + id).header("Authorization", bearer("beto", "REVISOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasKey("evaluation"))))
+                // el resto de campos nulos sigue saliendo como antes
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasKey("reviewer")));
+    }
+
+    @Test
+    void sinTokenElFormatoTambienEs401() throws Exception {
+        mvc.perform(get("/revisiones/formato")).andExpect(status().isUnauthorized());
     }
 }

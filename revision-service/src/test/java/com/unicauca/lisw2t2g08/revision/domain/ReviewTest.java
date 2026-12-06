@@ -1,6 +1,7 @@
 package com.unicauca.lisw2t2g08.revision.domain;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.Instant;
@@ -46,7 +47,7 @@ class ReviewTest {
     @Test
     void aprobarCompletaLaRevisionSinExigirObservaciones() {
         Review review = inProgress();
-        review.complete("beto", ReviewDecision.APROBAR, null, T0);
+        review.complete("beto", ReviewDecision.APROBAR, null, Evaluations.complete(), T0);
         assertEquals(ReviewStatus.COMPLETADA, review.getStatus());
         assertEquals(ReviewDecision.APROBAR, review.getDecision());
     }
@@ -54,31 +55,31 @@ class ReviewTest {
     @Test
     void rechazarExigeObservaciones() {
         assertThrows(IllegalArgumentException.class,
-                () -> inProgress().complete("beto", ReviewDecision.RECHAZAR, "  ", T0));
+                () -> inProgress().complete("beto", ReviewDecision.RECHAZAR, "  ", Evaluations.complete(), T0));
         Review review = inProgress();
-        review.complete("beto", ReviewDecision.RECHAZAR, " Falta la justificación ", T0);
+        review.complete("beto", ReviewDecision.RECHAZAR, " Falta la justificación ", Evaluations.complete(), T0);
         assertEquals("Falta la justificación", review.getObservations());
     }
 
     @Test
     void soloElRevisorAsignadoEmiteElDictamen() {
         assertThrows(ForbiddenOperationException.class,
-                () -> inProgress().complete("carla", ReviewDecision.APROBAR, null, T0));
+                () -> inProgress().complete("carla", ReviewDecision.APROBAR, null, Evaluations.complete(), T0));
     }
 
     @Test
     void noSeEmiteDictamenSobreUnaRevisionPendienteOCompletada() {
         assertThrows(InvalidReviewOperationException.class,
-                () -> pending().complete("beto", ReviewDecision.APROBAR, null, T0));
+                () -> pending().complete("beto", ReviewDecision.APROBAR, null, Evaluations.complete(), T0));
         Review done = inProgress();
-        done.complete("beto", ReviewDecision.APROBAR, null, T0);
+        done.complete("beto", ReviewDecision.APROBAR, null, Evaluations.complete(), T0);
         assertThrows(InvalidReviewOperationException.class,
-                () -> done.complete("beto", ReviewDecision.APROBAR, null, T0));
+                () -> done.complete("beto", ReviewDecision.APROBAR, null, Evaluations.complete(), T0));
     }
 
     @Test
     void sinDictamenEsArgumentoInvalido() {
-        assertThrows(IllegalArgumentException.class, () -> inProgress().complete("beto", null, null, T0));
+        assertThrows(IllegalArgumentException.class, () -> inProgress().complete("beto", null, null, Evaluations.complete(), T0));
     }
 
     @Test
@@ -93,5 +94,49 @@ class ReviewTest {
     void cadaDictamenApuntaAlEstadoCorrectoDelBanco() {
         assertEquals("APROBADA", ReviewDecision.APROBAR.targetQuestionState());
         assertEquals("RECHAZADA", ReviewDecision.RECHAZAR.targetQuestionState());
+    }
+
+    // ---- HU05.3: formato de evaluación
+
+    @Test
+    void noSeApruebaNiSeRechazaSinDiligenciarElFormato() {
+        assertThrows(IllegalArgumentException.class,
+                () -> inProgress().complete("beto", ReviewDecision.APROBAR, null, null, T0));
+        assertThrows(IllegalArgumentException.class,
+                () -> inProgress().complete("beto", ReviewDecision.RECHAZAR, "Falta contexto", null, T0));
+    }
+
+    @Test
+    void unIntentoSinFormatoNoCambiaLaRevision() {
+        Review review = inProgress();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> review.complete("beto", ReviewDecision.APROBAR, null, null, T0));
+
+        assertEquals(ReviewStatus.EN_CURSO, review.getStatus());
+        assertNull(review.getDecision());
+        assertNull(review.getEvaluation());
+    }
+
+    @Test
+    void elFormatoDiligenciadoQuedaEnLaRevisionCompletada() {
+        Review review = inProgress();
+        EvaluationForm form = Evaluations.uniform(2);
+
+        review.complete("beto", ReviewDecision.RECHAZAR, "Distractores débiles", form, T0);
+
+        assertEquals(form, review.getEvaluation());
+    }
+
+    @Test
+    void rechazarSigueExigiendoObservacionesAunqueElFormatoEsteCompleto() {
+        assertThrows(IllegalArgumentException.class,
+                () -> inProgress().complete("beto", ReviewDecision.RECHAZAR, null, Evaluations.uniform(1), T0));
+    }
+
+    @Test
+    void unaRevisionSinCompletarNoTieneFormato() {
+        assertNull(pending().getEvaluation());
+        assertNull(inProgress().getEvaluation());
     }
 }

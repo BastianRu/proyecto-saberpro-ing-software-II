@@ -7,7 +7,9 @@ import java.time.Instant;
  * <ul>
  *   <li>un revisor no puede revisar una pregunta que él mismo envió (es revisión "por pares");</li>
  *   <li>solo se toma una revisión pendiente y solo el revisor que la tomó emite el dictamen;</li>
- *   <li>rechazar exige observaciones, para que el autor sepa qué corregir.</li>
+ *   <li>rechazar exige observaciones, para que el autor sepa qué corregir;</li>
+ *   <li>no se aprueba ni se rechaza sin diligenciar el formato de evaluación completo (HU05.3), que
+ *       queda guardado con la revisión.</li>
  * </ul>
  * Los métodos assertCan* validan sin modificar nada, para que el servicio pueda comprobar las reglas
  * ANTES de llamar al Banco y no deje la pregunta cambiada si la revisión no es válida.
@@ -24,17 +26,23 @@ public class Review {
     private ReviewDecision decision;
     private String observations;
     private Instant completedAt;
+    private EvaluationForm evaluation;
 
     /** Revisión recién creada, pendiente de que un revisor la tome. */
     public static Review pending(String questionId, String requestedBy, Instant requestedAt) {
         return new Review(null, questionId, requestedBy, requestedAt, ReviewStatus.PENDIENTE,
-                null, null, null, null, null);
+                null, null, null, null, null, null);
     }
 
-    /** Reconstruye una revisión ya persistida. */
+    /**
+     * Reconstruye una revisión ya persistida.
+     *
+     * @param evaluation formato diligenciado; null en revisiones pendientes o en curso y en las
+     *                   completadas antes de que existiera el formato.
+     */
     public Review(Long id, String questionId, String requestedBy, Instant requestedAt, ReviewStatus status,
                   String reviewer, Instant startedAt, ReviewDecision decision, String observations,
-                  Instant completedAt) {
+                  Instant completedAt, EvaluationForm evaluation) {
         if (questionId == null || questionId.isBlank()) {
             throw new IllegalArgumentException("El identificador de la pregunta es obligatorio");
         }
@@ -51,6 +59,7 @@ public class Review {
         this.decision = decision;
         this.observations = observations;
         this.completedAt = completedAt;
+        this.evaluation = evaluation;
     }
 
     /** @throws InvalidReviewOperationException si no está pendiente; ForbiddenOperationException si es el autor. */
@@ -71,8 +80,13 @@ public class Review {
         this.startedAt = now;
     }
 
-    /** @throws InvalidReviewOperationException si no está en curso o falta la observación de un rechazo; ForbiddenOperationException si no es el revisor asignado. */
-    public void assertCanBeCompletedBy(String login, ReviewDecision decision, String observations) {
+    /**
+     * @throws InvalidReviewOperationException si no está en curso; ForbiddenOperationException si no es el
+     *         revisor asignado; IllegalArgumentException si falta el dictamen, el formato de evaluación o la
+     *         observación de un rechazo.
+     */
+    public void assertCanBeCompletedBy(String login, ReviewDecision decision, String observations,
+                                       EvaluationForm evaluation) {
         if (status != ReviewStatus.EN_CURSO) {
             throw new InvalidReviewOperationException(
                     "Solo se puede emitir dictamen sobre una revisión en curso (estado actual: " + status + ")");
@@ -83,15 +97,21 @@ public class Review {
         if (decision == null) {
             throw new IllegalArgumentException("El dictamen es obligatorio (APROBAR o RECHAZAR)");
         }
+        if (evaluation == null) {
+            throw new IllegalArgumentException(
+                    "No se puede aprobar ni rechazar sin diligenciar el formato de evaluación");
+        }
         if (decision == ReviewDecision.RECHAZAR && (observations == null || observations.isBlank())) {
             throw new IllegalArgumentException("Un rechazo debe incluir observaciones para el autor");
         }
     }
 
-    public void complete(String login, ReviewDecision decision, String observations, Instant now) {
-        assertCanBeCompletedBy(login, decision, observations);
+    public void complete(String login, ReviewDecision decision, String observations, EvaluationForm evaluation,
+                         Instant now) {
+        assertCanBeCompletedBy(login, decision, observations, evaluation);
         this.status = ReviewStatus.COMPLETADA;
         this.decision = decision;
+        this.evaluation = evaluation;
         this.observations = (observations == null || observations.isBlank()) ? null : observations.trim();
         this.completedAt = now;
     }
@@ -116,4 +136,6 @@ public class Review {
     public ReviewDecision getDecision() { return decision; }
     public String getObservations() { return observations; }
     public Instant getCompletedAt() { return completedAt; }
+    /** @return formato diligenciado, o null si la revisión no lo tiene (no completada, o anterior al formato). */
+    public EvaluationForm getEvaluation() { return evaluation; }
 }

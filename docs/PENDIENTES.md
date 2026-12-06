@@ -17,7 +17,7 @@
 5. **Consistencia del flujo de revisión:** si Banco acepta el cambio y falla la persistencia posterior en `revision.db`, ambos servicios pueden quedar en estados distintos. Definir recuperación/reconciliación.
 6. **SQLite y escalabilidad:** las conexiones compartidas y métodos `synchronized` no acreditan despliegue de varias instancias. Definir persistencia operable bajo concurrencia o aceptar/documentar el límite académico.
 7. **Gestión del secreto:** los cuatro servicios comparten un secreto por defecto de desarrollo. Definir inyección segura, rotación y protección en cualquier demostración no local.
-8. **Alcance HU05:** quedan por definir o fuera de alcance asignación automática de revisores y rúbrica/formato completo; ver `docs/decisiones-iteracion-2.md`.
+8. **Alcance HU05:** queda por definir la asignación automática de revisores; el formato de evaluación (HU05.3) está implementado con criterios y escala 1 a 5 por confirmar (ADR-017); ver `docs/decisiones-iteracion-2.md`.
 9. **Esquema temporal del token:** el formato de vencimiento ISO-8601 compartido debe seguir siendo interoperable. Acordar el tratamiento de zonas horarias antes de distribuir servicios en entornos heterogéneos.
 10. **CI y cobertura:** no se encontró `.github/workflows/` ni configuración de cobertura JaCoCo. Definir automatización y umbral si el curso lo exige.
 11. **Prueba de punta a punta:** el script anterior se eliminó por apuntar a `validacion-service`. Falta una prueba automatizada del flujo con los cuatro servicios y RabbitMQ.

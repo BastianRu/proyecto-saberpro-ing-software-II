@@ -87,6 +87,20 @@ La política se implementa con el patrón Strategy en `banco-service/.../securit
 | Gestionar revisión (`/revisiones/...`) | Revisor o administrador según operación; validación de rol en el controlador/servicio. | `revision-service/.../api/ReviewController.java`, `revision-service/.../service/ReviewService.java`. |
 | Consultar auditoría | Token válido; no se comparte información de credenciales. | `auditoria-service/.../security/BearerAuthFilter.java`, `.../api/AuditController.java`. |
 
+## Formato de evaluación de la revisión (`revision-service`, iteración 3)
+
+> **Fuente:** código de `revision-service` en la rama `refactor/hexagonal-puertos-adaptadores`; rutas relativas a `revision-service/src/main/java/com/unicauca/lisw2t2g08/revision/`. Ver `docs/adr/ADR-017-formato-de-evaluacion-de-revision.md`.
+
+| Código | Regla comprobable | Dónde se aplica |
+|---|---|---|
+| R-01 | El formato pide valorar cuatro criterios: `CLARIDAD`, `DISTRACTORES`, `COHERENCIA` y `CORRECCION_CONCEPTUAL`; deben estar todos, sin repetirse. | `domain/EvaluationCriterion.java`, `domain/EvaluationForm.java` |
+| R-02 | Cada criterio se valora de 1 a 5 y puede llevar una observación opcional. La escala es provisional, por confirmar. | `domain/CriterionRating.java` |
+| R-03 | No se aprueba ni se rechaza sin el formato completo: responde 400 y el Banco no se entera. | `domain/Review.java` (`assertCanBeCompletedBy`), `application/ReviewService.java` |
+| R-04 | Rechazar sigue exigiendo observaciones generales, aunque el formato esté completo. | `domain/Review.java` |
+| R-05 | El formato queda guardado con la revisión, junto con el cambio de estado y en una sola transacción, y sale en el historial de revisiones de la pregunta. Una revisión anterior al formato se lee sin él. | `adapter/out/persistence/SQLiteReviewRepository.java`, `adapter/in/rest/ReviewController.java` |
+
+`POST /revisiones/{id}/dictamen` recibe `{"decision","observations","evaluation":[{"criterion","rating","observations"}]}` y `GET /revisiones/formato` publica los criterios y la escala.
+
 ## Simulacros (`simulacro-service`, iteración 3)
 
 > **Fuente:** código de `simulacro-service` en la rama `refactor/hexagonal-puertos-adaptadores`; rutas relativas a `simulacro-service/src/main/java/com/unicauca/lisw2t2g08/simulacro/`. Ver `docs/adr/ADR-014-simulacro-service-strategy-builder.md`, ADR-015 y ADR-016.
@@ -158,7 +172,7 @@ Fuentes de traducción HTTP: `*/api/ApiExceptionHandler.java` y `*Controller.jav
 
 ## Reglas por decidir
 
-1. Política de asignación de revisores (HU05) y formato completo de evaluación; no están implementados según `docs/decisiones-iteracion-2.md`.
+1. Política de asignación de revisores (HU05); no está implementada según `docs/decisiones-iteracion-2.md`. El formato de evaluación (HU05.3) sí, con criterios y escala 1 a 5 propuestos y por confirmar (ADR-017).
 2. Retención/recuperación de mensajes tras agotar los 3 reintentos y necesidad de DLQ.
 3. Outbox o mecanismo alternativo de entrega fiable de eventos.
 4. Persistencia y despliegue que permitan demostrar escalabilidad con varias instancias.

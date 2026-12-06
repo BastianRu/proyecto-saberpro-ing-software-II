@@ -37,6 +37,14 @@ public class ReviewConfig {
                     "observations TEXT," +
                     "completed_at TEXT" +
                     ");");
+            // Formato de evaluación diligenciado (HU05.3): una fila por criterio de cada revisión completada
+            st.execute("CREATE TABLE IF NOT EXISTS review_evaluations(" +
+                    "review_id INTEGER NOT NULL REFERENCES reviews(id)," +
+                    "criterion TEXT NOT NULL," +
+                    "rating INTEGER NOT NULL," +
+                    "observations TEXT," +
+                    "PRIMARY KEY (review_id, criterion)" +
+                    ");");
             st.execute("CREATE INDEX IF NOT EXISTS idx_reviews_status ON reviews(status);");
             st.execute("CREATE INDEX IF NOT EXISTS idx_reviews_question ON reviews(question_id);");
             // Eventos ya procesados: garantiza que una entrega duplicada no cree dos revisiones

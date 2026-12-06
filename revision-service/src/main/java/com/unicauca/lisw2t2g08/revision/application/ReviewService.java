@@ -9,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.unicauca.lisw2t2g08.revision.application.port.out.IReviewRepository;
+import com.unicauca.lisw2t2g08.revision.domain.EvaluationForm;
 import com.unicauca.lisw2t2g08.revision.domain.ForbiddenOperationException;
 import com.unicauca.lisw2t2g08.revision.domain.Review;
 import com.unicauca.lisw2t2g08.revision.domain.ReviewDecision;
@@ -91,16 +92,20 @@ public class ReviewService {
         return review;
     }
 
-    /** El revisor asignado emite el dictamen: la pregunta pasa a APROBADA o RECHAZADA en el Banco. */
+    /**
+     * El revisor asignado emite el dictamen: la pregunta pasa a APROBADA o RECHAZADA en el Banco.
+     * El formato de evaluación es obligatorio y se valida junto con las demás reglas, antes de llamar
+     * al Banco: sin formato completo la pregunta no cambia de estado.
+     */
     public synchronized Review submitVerdict(long reviewId, AuthenticatedUser user, ReviewDecision decision,
-                                             String observations) {
+                                             String observations, EvaluationForm evaluation) {
         requireReviewerRole(user);
         Review review = get(reviewId);
-        review.assertCanBeCompletedBy(user.login(), decision, observations);
+        review.assertCanBeCompletedBy(user.login(), decision, observations, evaluation);
 
         banco.changeState(review.getQuestionId(), decision.targetQuestionState(), user.token());
 
-        review.complete(user.login(), decision, observations, Instant.now(clock));
+        review.complete(user.login(), decision, observations, evaluation, Instant.now(clock));
         repository.update(review);
         return review;
     }
