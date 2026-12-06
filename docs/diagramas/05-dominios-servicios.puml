@@ -1,5 +1,5 @@
 @startuml
-title Dominios de Auth, Revisión y Auditoría
+title Dominios de Auth, Revisión, Auditoría y Simulacro
 package auth {
   class User {
     login
@@ -48,8 +48,25 @@ package revision {
     APROBAR
     RECHAZAR
   }
+  class EvaluationForm {
+    ratings : 4 CriterionRating
+  }
+  class CriterionRating {
+    criterion
+    rating 1..5
+    observations
+  }
+  enum EvaluationCriterion {
+    CLARIDAD
+    DISTRACTORES
+    COHERENCIA
+    CORRECCION_CONCEPTUAL
+  }
   Review --> ReviewStatus
   Review --> ReviewDecision
+  Review "1" o-- "0..1" EvaluationForm : formato de evaluación
+  EvaluationForm "1" *-- "4" CriterionRating
+  CriterionRating --> EvaluationCriterion
 }
 package auditoria {
   class AuditRecord {
@@ -62,10 +79,59 @@ package auditoria {
     username
     occurredAt
   }
+  class AccessRecord {
+    eventId
+    username
+    successful
+    reason
+    occurredAt
+  }
+}
+package simulacro {
+  class Simulacro {
+    id
+    studentLogin
+    status
+    timeLimit
+    createdAt
+    submittedAt
+  }
+  enum SimulacroStatus {
+    EN_CURSO
+    CALIFICADO
+  }
+  class ExamQuestion {
+    questionId
+    statement
+    options
+    correctIndex
+    competence
+    topic
+    difficulty
+    selectedIndex
+  }
+  class Score {
+    correct
+    total
+    percentage
+  }
+  class Performance {
+    average
+    evolution
+    competences
+  }
+  Simulacro --> SimulacroStatus
+  Simulacro "1" *-- "n" ExamQuestion : copia de las preguntas
+  Simulacro ..> Score : al calificar
+  Performance ..> Simulacro : calculado sobre los calificados
 }
 Review ..> User : requestedBy/reviewer (identificador)
 AuditRecord ..> User : username (identificador)
+AccessRecord ..> User : username (identificador)
+Simulacro ..> User : studentLogin (identificador)
 note bottom
-Respaldo: auth-service/src/main/java/.../auth/domain/; revision-service/src/main/java/.../revision/domain/; auditoria-service/src/main/java/.../auditoria/domain/. Las referencias son valores, no relaciones de FK.
+Respaldo:
+*/src/main/java/com/unicauca/lisw2t2g08/{auth,revision,auditoria,
+simulacro}/domain/. Las referencias son valores, no relaciones de FK.
 end note
 @enduml

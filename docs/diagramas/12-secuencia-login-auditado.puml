@@ -1,0 +1,31 @@
+@startuml
+title Secuencia: inicio de sesión auditado (SCRUM-62) y consulta del administrador
+actor Usuario
+actor Administrador
+participant "auth-service\nUserService" as Auth
+participant "RabbitMQ\nsaberpro.events" as MQ
+participant "auditoria-service" as Audit
+database "auditoria.db" as DB
+Usuario -> Auth : POST /login {login, password}
+alt credenciales correctas
+  Auth --> Usuario : 200 token firmado
+  Auth -> MQ : auth.login-succeeded (eventId, usuario, fecha)
+else usuario inexistente, inactivo o clave incorrecta
+  Auth --> Usuario : 401 mensaje genérico
+  Auth -> MQ : auth.login-failed (eventId, usuario, fecha, motivo)
+end
+note right of Auth
+Si el broker no responde, el login sigue su curso y solo se escribe una
+advertencia (ADR-020).
+El evento nunca lleva la contraseña.
+end note
+MQ -> Audit : auditoria.accesos (auth.*)
+Audit -> DB : INSERT OR IGNORE en access_records (event_id UNIQUE)
+Administrador -> Audit : GET /auditoria/usuarios/{login} + Bearer
+alt rol ADMINISTRADOR
+  Audit -> DB : accesos del login y acciones de ese login sobre preguntas
+  Audit --> Administrador : 200 {accesses, actions}
+else otro rol
+  Audit --> Administrador : 403
+end
+@enduml

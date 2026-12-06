@@ -48,6 +48,53 @@ entity "revision.db: reviews" as reviews {
 entity "revision.db: processed_events" as processed {
  * event_id : TEXT <<PK>>
 }
+entity "revision.db: review_evaluations" as evals {
+ * review_id : INTEGER <<PK, FK local>>
+ * criterion : TEXT <<PK>>
+ --
+ rating : INTEGER (1 a 5)
+ observations : TEXT
+}
+entity "banco.db: pending_events" as pending {
+ * id : INTEGER <<PK>>
+ --
+ event_type : TEXT
+ payload : TEXT (JSON)
+ attempts : INTEGER
+ last_error : TEXT
+}
+entity "auditoria.db: access_records" as access {
+ * id : INTEGER <<PK>>
+ --
+ event_id : TEXT <<UNIQUE>>
+ username : TEXT
+ successful : INTEGER
+ reason : TEXT
+ occurred_at : TEXT
+}
+entity "simulacro.db: simulacros" as sims {
+ * id : TEXT <<PK>>
+ --
+ student_login : TEXT (referencia externa)
+ competence : TEXT
+ topic : TEXT
+ difficulty : TEXT
+ time_limit_seconds : INTEGER
+ created_at : TEXT
+ status : TEXT (catálogo lógico)
+ submitted_at : TEXT
+}
+entity "simulacro.db: simulacro_questions" as simq {
+ * simulacro_id : TEXT <<PK, FK local>>
+ * position : INTEGER <<PK>>
+ --
+ question_id : TEXT (copia, sin FK al Banco)
+ name, context, statement : TEXT
+ options : TEXT (JSON)
+ correct_index : INTEGER
+ competence, topic, difficulty : TEXT
+ selected_index : INTEGER
+}
 entity "auditoria.db: audit_records" as audit {
  * id : INTEGER <<PK>>
  --
@@ -60,9 +107,15 @@ entity "auditoria.db: audit_records" as audit {
  occurred_at : TEXT
 }
 questions ||--|{ options : "1 pregunta / exactamente 5 opciones por regla de negocio"
+reviews ||--o| evals : "una fila por criterio de una revisión completada"
+sims ||--|{ simq : "copia de cada pregunta del simulacro"
+simq }o..|| questions : "question_id sin FK; el simulacro conserva su copia"
 reviews }o..|| questions : "question_id sin FK; cero o varias revisiones por pregunta"
 audit }o..|| questions : "question_id sin FK; cero o varios registros por pregunta"
 note bottom
-Tablas leídas de AuthConfig, BancoConfig, ReviewConfig y AuditConfig. Catálogos Role, estados y decisiones se almacenan como TEXT; no hay tablas catálogo. Multiplicidad de 5 opciones proviene de DistractorCountFilter, no de restricción SQL.
+Tablas leídas de AuthConfig, BancoConfig (y SQLiteEventOutbox),
+ReviewConfig, AuditConfig y SimulacroConfig. Catálogos Role, estados y
+decisiones se almacenan como TEXT; no hay tablas catálogo. Multiplicidad
+de 5 opciones proviene de DistractorCountFilter, no de restricción SQL.
 end note
 @enduml

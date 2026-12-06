@@ -41,6 +41,9 @@ interface Filter {
 QuestionPipeline o-- "7" Filter
 QuestionPipeline --> QuestionDraft
 note bottom
-Respaldo: banco-service/src/main/java/com/unicauca/lisw2t2g08/banco/domain/{Question,QuestionState,QuestionStates,*State}.java y pipeline/{QuestionPipeline,Filter,*Filter}.java
+Respaldo:
+banco-service/src/main/java/com/unicauca/lisw2t2g08/banco/domain/
+{Question,QuestionState,QuestionStates,*State}.java y
+domain/pipeline/{QuestionPipeline,Filter,*Filter}.java
 end note
 @enduml

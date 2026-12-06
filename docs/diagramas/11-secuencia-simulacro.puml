@@ -1,0 +1,30 @@
+@startuml
+title Secuencia: generar, resolver y calificar un simulacro (HU06)
+actor Estudiante
+participant "simulacro-service\nSimulacroController" as API
+participant "SimulacroService" as Service
+participant "SimulacroBuilder" as Builder
+participant "banco-service" as Banco
+database "simulacro.db" as DB
+Estudiante -> API : POST /simulacros {quantity, criterio} + Bearer
+API -> Service : generate(command)
+Service -> Banco : GET /preguntas?state=PUBLICADA&... con el token del estudiante
+Banco --> Service : preguntas publicadas
+Service -> Builder : withCriterion(...).withQuantity(n).build(candidatas)
+Builder --> Service : Simulacro EN_CURSO (copia de las preguntas)
+Service -> DB : guardar simulacro y preguntas (una transacción)
+API --> Estudiante : 201 (sin la respuesta correcta)
+Estudiante -> API : PUT /simulacros/{id}/respuestas/{pregunta} {option}
+API -> Service : answer(command)
+Service -> DB : cargar; si venció el tiempo, calificar y guardar (calificación diferida)
+Service -> DB : guardar respuesta
+Estudiante -> API : POST /simulacros/{id}/enviar
+Service -> DB : calificar (porcentaje y aciertos) y guardar CALIFICADO
+API --> Estudiante : 200 con la calificación
+note over Service,DB
+No hay proceso en segundo plano: la calificación por vencimiento ocurre
+al abrir el simulacro, con la hora del vencimiento (ADR-015).
+Los reportes y estadísticas (PerformanceService) solo leen y cierran en
+memoria los vencidos (ADR-016).
+end note
+@enduml

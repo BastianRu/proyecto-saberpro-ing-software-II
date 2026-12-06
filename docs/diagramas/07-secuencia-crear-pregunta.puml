@@ -6,6 +6,7 @@ participant "BearerAuthFilter" as Auth
 participant "QuestionService" as Service
 participant "QuestionPipeline" as Pipeline
 database "banco.db" as DB
+participant "ReliableEventPublisher" as Pub
 participant "RabbitMQ\nsaberpro.events" as MQ
 participant "auditoria-service" as Audit
 Autor -> API : POST /preguntas + Bearer
@@ -15,12 +16,23 @@ API -> Service : createQuestion(draft, login)
 Service -> Pipeline : run(draft)
 Pipeline --> Service : borrador validado
 Service -> DB : guardar pregunta + opciones
-Service -> MQ : question.created (eventId)
-MQ -> Audit : auditoria.preguntas / question.created
-Audit -> Audit : deduplicar eventId y guardar
+Service -> Pub : publish(QuestionCreatedEvent)
+alt el broker responde
+  Pub -> MQ : question.created (eventId)
+  MQ -> Audit : auditoria.preguntas / question.created
+  Audit -> Audit : deduplicar eventId y guardar
+else el broker no responde
+  Pub -> DB : guardar en pending_events
+  note right of Pub : OutboxRelayScheduler lo reenvía en orden cada 5 s (ADR-021)
+end
 API --> Autor : 201 Created
 note over Service,MQ
-Si el broker falla, la operación local puede persistir sin evento; no hay Outbox.
-Fuentes: banco-service/.../api/QuestionController.java, service/QuestionService.java, pipeline/QuestionPipeline.java, events/RabbitEventPublisher.java; auditoria-service/.../events/QuestionEventListener.java.
+La pregunta se guarda aunque falle la publicación. El evento queda
+pendiente y se reenvía; solo se perdería si el proceso cae entre guardar
+el cambio y guardar el evento pendiente.
+Fuentes: banco-service/.../adapter/in/rest/QuestionController.java,
+application/{QuestionService,ReliableEventPublisher}.java,
+domain/pipeline/QuestionPipeline.java;
+auditoria-service/.../adapter/in/messaging/QuestionEventListener.java.
 end note
 @enduml

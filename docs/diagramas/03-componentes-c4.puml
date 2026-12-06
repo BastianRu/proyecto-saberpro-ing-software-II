@@ -1,37 +1,72 @@
 @startuml
-title C4 Nivel 3 — Componentes de Banco, Revisión y Auditoría
+title C4 Nivel 3 — Componentes por servicio (puertos y adaptadores, ADR-013)
+skinparam componentStyle rectangle
 package "banco-service :8082" {
   [QuestionController] --> [IQuestionService]
-  [IQuestionService] --> [QuestionService]
+  [BearerAuthFilter] --> [TokenVerifier]
+  [IQuestionService] <|.. [QuestionService]
   [QuestionService] --> [QuestionPipeline]
   [QuestionPipeline] --> [7 Filter]
   [QuestionService] --> [IQuestionRepository]
-  [IQuestionRepository] --> [SQLiteQuestionRepository]
+  [IQuestionRepository] <|.. [SQLiteQuestionRepository]
   [QuestionService] --> [IEventPublisher]
-  [IEventPublisher] --> [RabbitEventPublisher]
-  [BearerAuthFilter] --> [TokenVerifier]
-  [QuestionController] --> [BearerAuthFilter]
+  [IEventPublisher] <|.. [ReliableEventPublisher]
+  [ReliableEventPublisher] --> [RabbitEventPublisher] : decora
+  [ReliableEventPublisher] --> [IEventOutbox]
+  [IEventOutbox] <|.. [SQLiteEventOutbox]
+  [OutboxRelayScheduler] --> [ReliableEventPublisher] : flushPending
 }
 package "revision-service :8083" {
   [ReviewController] --> [ReviewService]
   [QuestionStateListener] --> [ReviewService]
   [ReviewService] --> [IReviewRepository]
-  [IReviewRepository] --> [SQLiteReviewRepository]
+  [IReviewRepository] <|.. [SQLiteReviewRepository]
   [ReviewService] --> [IBancoClient]
-  [IBancoClient] --> [RestBancoClient]
-  [BearerAuthFilter] --> [TokenVerifier]
+  [IBancoClient] <|.. [RestBancoClient]
 }
 package "auditoria-service :8084" {
   [AuditController] --> [AuditService]
+  [UserAuditController] --> [UserAuditService]
   [QuestionEventListener] --> [AuditService]
+  [AccessEventListener] --> [UserAuditService]
   [AuditService] --> [IAuditRepository]
-  [IAuditRepository] --> [SQLiteAuditRepository]
-  [BearerAuthFilter] --> [TokenVerifier]
+  [UserAuditService] --> [IAuditRepository]
+  [UserAuditService] --> [IAccessRepository]
+  [IAuditRepository] <|.. [SQLiteAuditRepository]
+  [IAccessRepository] <|.. [SQLiteAccessRepository]
 }
-[RabbitEventPublisher] --> [QuestionStateListener] : AMQP / revision.preguntas
-[RabbitEventPublisher] --> [QuestionEventListener] : AMQP / auditoria.preguntas
+package "simulacro-service :8085" {
+  [SimulacroController] --> [ISimulacroService]
+  [PerformanceController] --> [IPerformanceService]
+  [ISimulacroService] <|.. [SimulacroService]
+  [IPerformanceService] <|.. [PerformanceService]
+  [SimulacroService] --> [SimulacroBuilder]
+  [SimulacroBuilder] --> [SelectionCriterion]
+  [PerformanceService] --> [ResultBreakdown]
+  [SimulacroService] --> [ISimulacroRepository]
+  [PerformanceService] --> [ISimulacroRepository]
+  [ISimulacroRepository] <|.. [SQLiteSimulacroRepository]
+  [SimulacroService] --> [IQuestionBankClient]
+  [IQuestionBankClient] <|.. [RestQuestionBankClient]
+}
+package "auth-service :8081" {
+  [AuthController] --> [IUserService]
+  [IUserService] <|.. [UserService]
+  [UserService] --> [IUserRepository]
+  [IUserRepository] <|.. [SQLiteUserRepository]
+  [UserService] --> [IAccessEventPublisher]
+  [IAccessEventPublisher] <|.. [RabbitAccessEventPublisher]
+}
+[RabbitEventPublisher] --> [QuestionStateListener] : AMQP revision.preguntas
+[RabbitEventPublisher] --> [QuestionEventListener] : AMQP auditoria.preguntas
+[RabbitAccessEventPublisher] --> [AccessEventListener] : AMQP auditoria.accesos
 [RestBancoClient] --> [QuestionController] : PATCH /preguntas/{id}/estado
+[RestQuestionBankClient] --> [QuestionController] : GET /preguntas
 note bottom
-Respaldo: banco-service/src/main/java/.../{api,service,pipeline,access,events,security}; revision-service/src/main/java/.../{api,service,events,access,security}; auditoria-service/src/main/java/.../{api,service,events,access,security}.
+Las flechas siempre apuntan hacia el puerto (interfaz) y los adaptadores
+lo implementan; la capa application no importa adaptadores.
+En simulacro-service lo verifica HexagonalDependencyRuleTest. Respaldo:
+*/src/main/java/com/unicauca/lisw2t2g08/*/{adapter/in,adapter/out,
+application,domain,config}.
 end note
 @enduml

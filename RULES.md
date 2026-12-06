@@ -7,21 +7,21 @@
 | Código | Regla comprobable | Dónde se aplica |
 |---|---|---|
 | U-01 | Los roles admitidos son `ADMINISTRADOR`, `AUTOR_PREGUNTAS`, `REVISOR`, `DOCENTE`, `ESTUDIANTE`. | `auth-service/src/main/java/com/unicauca/lisw2t2g08/auth/domain/Role.java`; duplicados locales en servicios consumidores. |
-| U-02 | El login es único; el repositorio persiste contraseñas hasheadas, nunca el valor recibido. | `auth-service/src/main/java/com/unicauca/lisw2t2g08/auth/config/AuthConfig.java`; `auth-service/src/main/java/com/unicauca/lisw2t2g08/auth/access/SQLiteUserRepository.java`; `Argon2PasswordHasher.java`. |
+| U-02 | El login es único; el repositorio persiste contraseñas hasheadas, nunca el valor recibido. | `auth-service/src/main/java/com/unicauca/lisw2t2g08/auth/config/AuthConfig.java`; `auth-service/src/main/java/com/unicauca/lisw2t2g08/auth/adapter/out/persistence/SQLiteUserRepository.java`; `auth-service/.../adapter/out/security/Argon2PasswordHasher.java`. |
 | U-03 | La contraseña requiere al menos 6 caracteres, un dígito, una mayúscula y un carácter especial. | `auth-service/src/main/java/com/unicauca/lisw2t2g08/auth/domain/PasswordPolicy.java`. |
-| U-04 | El token es `base64url(login|ROL|vencimiento).base64url(HMAC-SHA256)`; se verifica localmente en Banco, Revisión y Auditoría con secreto compartido. | `auth-service/.../service/TokenSigner.java`; `*/security/TokenVerifier.java`; propiedades `auth.token.secret`. |
-| U-05 | El token debe llegar como `Authorization: Bearer <token>` y debe ser válido/no expirado. | `banco-service/.../security/BearerAuthFilter.java`; filtros equivalentes de Revisión y Auditoría. |
-| U-06 | Login fallido responde 401 sin distinguir usuario inexistente, inactivo o contraseña errónea (el motivo exacto solo se publica a Auditoría, E-08); alta duplicada responde 409. | `auth-service/.../service/UserService.java`; `auth-service/.../api/ApiExceptionHandler.java`. |
+| U-04 | El token es `base64url(login|ROL|vencimiento).base64url(HMAC-SHA256)`; se verifica localmente en Banco, Revisión, Auditoría y Simulacros con secreto compartido. | `auth-service/.../application/TokenSigner.java`; `*/.../adapter/in/security/TokenVerifier.java`; propiedades `auth.token.secret`. |
+| U-05 | El token debe llegar como `Authorization: Bearer <token>` y debe ser válido/no expirado. | `banco-service/.../adapter/in/security/BearerAuthFilter.java`; filtros equivalentes de Revisión, Auditoría y Simulacros. |
+| U-06 | Login fallido responde 401 sin distinguir usuario inexistente, inactivo o contraseña errónea (el motivo exacto solo se publica a Auditoría, E-08); alta duplicada responde 409. | `auth-service/.../application/UserService.java`; `auth-service/.../adapter/in/rest/ApiExceptionHandler.java`. |
 | U-07 | El secreto del token y la contraseña del broker no tienen valor por defecto ni están escritos en archivos versionados: el servicio no arranca sin `AUTH_TOKEN_SECRET` y Compose se detiene sin `AUTH_TOKEN_SECRET` y `RABBITMQ_PASSWORD`. `scripts/verificar-secretos.sh` lo comprueba. | `*/src/main/resources/application.properties`; `docker-compose.yml`; `.env.example`; ADR-018. |
 
 ## Preguntas
 
 | Código | Regla comprobable | Dónde se aplica |
 |---|---|---|
-| P-01 | El identificador de pregunta es `P-###`; el Banco asigna el siguiente identificador según preguntas existentes. | `banco-service/src/main/java/com/unicauca/lisw2t2g08/banco/service/QuestionService.java`. |
-| P-02 | Una pregunta nueva se guarda en `BORRADOR`; no existe operación de borrado físico. | `banco-service/.../service/QuestionService.java`; `banco-service/.../access/IQuestionRepository.java`. |
+| P-01 | El identificador de pregunta es `P-###`; el Banco asigna el siguiente identificador según preguntas existentes. | `banco-service/src/main/java/com/unicauca/lisw2t2g08/banco/application/QuestionService.java`. |
+| P-02 | Una pregunta nueva se guarda en `BORRADOR`; no existe operación de borrado físico. | `banco-service/.../application/QuestionService.java`; `banco-service/.../application/port/out/IQuestionRepository.java`. |
 | P-03 | Solo se edita contenido en estado `BORRADOR`. | `banco-service/.../domain/Question.java`; `banco-service/.../domain/BorradorState.java`. |
-| P-04 | La búsqueda admite texto, estado, dificultad, competencia, tema y subtema. | `banco-service/.../api/QuestionController.java`; `banco-service/.../domain/QuestionCriteria.java`. |
+| P-04 | La búsqueda admite texto, estado, dificultad, competencia, tema y subtema. | `banco-service/.../adapter/in/rest/QuestionController.java`; `banco-service/.../domain/QuestionCriteria.java`. |
 | P-05 | La pregunta mantiene título, contexto, pregunta directa, opciones, índice correcto, justificación, bibliografía, competencia, tema, subtema y dificultad. | `banco-service/.../domain/Question.java`, `QuestionDraft.java`; `banco-service/.../config/BancoConfig.java`. |
 
 ## Validación estructural: Pipeline de siete filtros
@@ -30,15 +30,15 @@ Se ejecuta en orden y está embebido en `banco-service`; no hay servicio indepen
 
 | Orden / código | Regla | Clase que la aplica |
 |---|---|---|
-| 1 — RF-08 | Contexto presente y, tras recortar espacios, al menos 20 caracteres. | `banco-service/src/main/java/com/unicauca/lisw2t2g08/banco/pipeline/ContextFilter.java` |
-| 2 — RF-09 | Pregunta directa con mínimo de longitud que aplica el filtro, termina en `?` y contiene un solo signo `?`. | `.../pipeline/DirectQuestionFilter.java` |
-| 3 — RF-10 | Exactamente cinco opciones en total. | `.../pipeline/DistractorCountFilter.java` |
-| 4 — RF-12 | Rechaza opciones equivalentes a «Todas las anteriores» y «Ninguna de las anteriores», con normalización indicada por el filtro. | `.../pipeline/ForbiddenExpressionFilter.java` |
-| 5 — RF-13 | Opciones no vacías, mínimo 3 caracteres, inicial mayúscula y no duplicadas sin distinguir capitalización. | `.../pipeline/DistractorFormatFilter.java` |
-| 6 — RF-11 | Índice correcto válido; opción correcta no vacía ni repetida. | `.../pipeline/CorrectAnswerFilter.java` |
-| 7 — RF-05 | Son obligatorios nombre, justificación, bibliografía, competencia, tema, subtema y dificultad. | `.../pipeline/RequiredFieldsFilter.java` |
+| 1 — RF-08 | Contexto presente y, tras recortar espacios, al menos 20 caracteres. | `banco-service/src/main/java/com/unicauca/lisw2t2g08/banco/domain/pipeline/ContextFilter.java` |
+| 2 — RF-09 | Pregunta directa con mínimo de longitud que aplica el filtro, termina en `?` y contiene un solo signo `?`. | `.../domain/pipeline/DirectQuestionFilter.java` |
+| 3 — RF-10 | Exactamente cinco opciones en total. | `.../domain/pipeline/DistractorCountFilter.java` |
+| 4 — RF-12 | Rechaza opciones equivalentes a «Todas las anteriores» y «Ninguna de las anteriores», con normalización indicada por el filtro. | `.../domain/pipeline/ForbiddenExpressionFilter.java` |
+| 5 — RF-13 | Opciones no vacías, mínimo 3 caracteres, inicial mayúscula y no duplicadas sin distinguir capitalización. | `.../domain/pipeline/DistractorFormatFilter.java` |
+| 6 — RF-11 | Índice correcto válido; opción correcta no vacía ni repetida. | `.../domain/pipeline/CorrectAnswerFilter.java` |
+| 7 — RF-05 | Son obligatorios nombre, justificación, bibliografía, competencia, tema, subtema y dificultad. | `.../domain/pipeline/RequiredFieldsFilter.java` |
 
-La secuencia está definida en `banco-service/src/main/java/com/unicauca/lisw2t2g08/banco/pipeline/QuestionPipeline.java`. Si una regla falla, la excepción de validación se traduce a HTTP 422 por `banco-service/.../api/ApiExceptionHandler.java`.
+La secuencia está definida en `banco-service/src/main/java/com/unicauca/lisw2t2g08/banco/domain/pipeline/QuestionPipeline.java`. Si una regla falla, la excepción de validación se traduce a HTTP 422 por `banco-service/.../adapter/in/rest/ApiExceptionHandler.java`.
 
 ## Máquina de estados (State)
 
@@ -75,19 +75,19 @@ La jerarquía y las transiciones se encuentran en `banco-service/src/main/java/c
 
 Orden de comprobaciones en `QuestionService.changeState`: el controlador exige primero un rol autorizado a cambiar estados (`403` si no lo es); luego se busca la pregunta (`404`); si el estado destino es el mismo se devuelve sin cambios; si el cambio no es legal según la máquina de estados se responde `409` sin importar el rol; y si es legal pero el rol no lo tiene permitido se responde `403`. En los dos casos de error no se persiste ni se publica evento.
 
-La política se implementa con el patrón Strategy en `banco-service/.../security/TransitionPermissionStrategy.java` (una estrategia por rol) y `TransitionAuthorizer.java` (contexto que deniega roles desconocidos), registrada en `banco-service/.../config/BancoConfig.java`. Ver `docs/adr/ADR-010-autorizacion-transiciones-por-rol.md`.
+La política se implementa con el patrón Strategy en `banco-service/.../application/security/TransitionPermissionStrategy.java` (una estrategia por rol) y `TransitionAuthorizer.java` (contexto que deniega roles desconocidos), registrada en `banco-service/.../config/BancoConfig.java`. Ver `docs/adr/ADR-010-autorizacion-transiciones-por-rol.md`.
 
 ## Permisos por operación
 
 | Operación | Permiso observado | Aplicación |
 |---|---|---|
-| Registrar usuario / iniciar sesión | Endpoints de Auth; el registro no exige sesión en la API actual. | `auth-service/.../api/AuthController.java`. |
-| Crear y editar pregunta (`POST /preguntas`, `PUT /preguntas/{id}`) | `ADMINISTRADOR`, `AUTOR_PREGUNTAS`. | `banco-service/.../api/QuestionController.java`; `BearerAuthFilter` valida token. |
-| Cambiar estado (`PATCH /preguntas/{id}/estado`) | `ADMINISTRADOR`, `AUTOR_PREGUNTAS`, `REVISOR`, limitado por la tabla de permisos por cambio de estado. | `banco-service/.../api/QuestionController.java`; `banco-service/.../security/TransitionAuthorizer.java`. |
-| Consultar preguntas, detalle y estadísticas | Se exige token válido por filtro; no se exige rol específico en el controlador. | `banco-service/.../security/BearerAuthFilter.java`, `QuestionController.java`. |
-| Gestionar revisión (`/revisiones/...`) | Revisor o administrador según operación; validación de rol en el controlador/servicio. | `revision-service/.../api/ReviewController.java`, `revision-service/.../service/ReviewService.java`. |
-| Consultar auditoría de una pregunta (`GET /auditoria/preguntas/{id}`) | Token válido; no se comparte información de credenciales. | `auditoria-service/.../security/BearerAuthFilter.java`, `.../api/AuditController.java`. |
-| Consultar la actividad de un usuario (`GET /auditoria/usuarios/{login}`): accesos y acciones sobre preguntas | Solo `ADMINISTRADOR`; otro rol recibe 403. | `auditoria-service/.../application/UserAuditService.java`; `.../api/UserAuditController.java`. |
+| Registrar usuario / iniciar sesión | Endpoints de Auth; el registro no exige sesión en la API actual. | `auth-service/.../adapter/in/rest/AuthController.java`. |
+| Crear y editar pregunta (`POST /preguntas`, `PUT /preguntas/{id}`) | `ADMINISTRADOR`, `AUTOR_PREGUNTAS`. | `banco-service/.../adapter/in/rest/QuestionController.java`; `BearerAuthFilter` valida token. |
+| Cambiar estado (`PATCH /preguntas/{id}/estado`) | `ADMINISTRADOR`, `AUTOR_PREGUNTAS`, `REVISOR`, limitado por la tabla de permisos por cambio de estado. | `banco-service/.../adapter/in/rest/QuestionController.java`; `banco-service/.../application/security/TransitionAuthorizer.java`. |
+| Consultar preguntas, detalle y estadísticas | Se exige token válido por filtro; no se exige rol específico en el controlador. | `banco-service/.../adapter/in/security/BearerAuthFilter.java`, `adapter/in/rest/QuestionController.java`. |
+| Gestionar revisión (`/revisiones/...`) | Revisor o administrador según operación; validación de rol en el controlador/servicio. | `revision-service/.../adapter/in/rest/ReviewController.java`, `revision-service/.../application/ReviewService.java`. |
+| Consultar auditoría de una pregunta (`GET /auditoria/preguntas/{id}`) | Token válido; no se comparte información de credenciales. | `auditoria-service/.../adapter/in/security/BearerAuthFilter.java`, `.../adapter/in/rest/AuditController.java`. |
+| Consultar la actividad de un usuario (`GET /auditoria/usuarios/{login}`): accesos y acciones sobre preguntas | Solo `ADMINISTRADOR`; otro rol recibe 403. | `auditoria-service/.../application/UserAuditService.java`; `.../adapter/in/rest/UserAuditController.java`. |
 
 ## Formato de evaluación de la revisión (`revision-service`, iteración 3)
 
@@ -155,7 +155,7 @@ Endpoints (todos con `Authorization: Bearer <token>`):
 | Código | Regla comprobable | Dónde se aplica |
 |---|---|---|
 | E-01 | Exchange topic durable `saberpro.events`. | Banco `.../config/AmqpConfig.java`; consumidores `.../config/AmqpConfig.java`. |
-| E-02 | Banco publica `question.created` y `question.state-changed`. | `banco-service/.../events/RabbitEventPublisher.java`, `QuestionCreatedEvent.java`, `QuestionStateChangedEvent.java`. |
+| E-02 | Banco publica `question.created` y `question.state-changed`. | `banco-service/.../adapter/out/messaging/RabbitEventPublisher.java`, `.../application/port/out/QuestionCreatedEvent.java`, `QuestionStateChangedEvent.java`. |
 | E-03 | `auditoria.preguntas` consume `question.*`; Revisión `revision.preguntas` consume `question.state-changed`. | `auditoria-service/.../config/AmqpConfig.java`; `revision-service/.../config/AmqpConfig.java`. |
 | E-04 | Consumidores descartan duplicados mediante `eventId` persistido. | `auditoria-service/.../config/AuditConfig.java` (`event_id UNIQUE`); `revision-service/.../config/ReviewConfig.java` (`processed_events`). |
 | E-05 | Consumidores reintentan hasta 3 veces; no se declara cola DLQ. Al agotar, `default-requeue-rejected=false`. | `revision-service/src/main/resources/application.properties`; `auditoria-service/src/main/resources/application.properties`. |
@@ -176,7 +176,7 @@ Endpoints (todos con `Authorization: Bearer <token>`):
 | Auditoría | Consulta válida / token inválido / rol distinto de administrador en la consulta por usuario | 200 / 401 / 403 |
 | Simulacros | Generado o consultado / solicitud inválida / token inválido / rol o dueño no permitido / simulacro inexistente / calificado o tiempo agotado / no hay suficientes preguntas / Banco sin respuesta | 201 o 200 / 400 / 401 / 403 / 404 / 409 / 422 / 503 |
 
-Fuentes de traducción HTTP: `*/api/ApiExceptionHandler.java` y `*Controller.java`. Los códigos pueden variar según endpoint; consultar contrato de cada servicio antes de depender de ellos.
+Fuentes de traducción HTTP: `*/.../adapter/in/rest/ApiExceptionHandler.java` y `*Controller.java`. Los códigos pueden variar según endpoint; consultar contrato de cada servicio antes de depender de ellos.
 
 ## Reglas por decidir
 

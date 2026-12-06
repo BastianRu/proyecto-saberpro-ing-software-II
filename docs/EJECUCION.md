@@ -67,9 +67,9 @@ Ejecutar en cada carpeta de servicio:
 mvn -q test
 ```
 
-Estado verificado el 2026-11-22: Auth 21, Banco 94, Revisión 40 y Auditoría 9 pruebas ejecutadas; todas pasan. Son los conteos de Maven, no cobertura de líneas.
+Estado verificado el 2026-12-06: Auth 28, Banco 148, Revisión 75, Auditoría 20 y Simulacros 205 pruebas ejecutadas (476 en total); todas pasan. Son los conteos de Maven, no cobertura de líneas.
 
-La colección de Postman vigente es `postman/saberpro-microservicios.postman_collection.json`; sigue el flujo de los cuatro servicios. No hay prueba automatizada de punta a punta; el script anterior se eliminó por apuntar al diseño con `validacion-service`.
+La colección de Postman vigente es `postman/saberpro-microservicios.postman_collection.json`; cubre el flujo de Auth, Banco, Revisión y Auditoría; todavía no incluye peticiones de `simulacro-service`. No hay prueba automatizada de punta a punta; el script anterior se eliminó por apuntar al diseño con `validacion-service`.
 
 ## Archivos de datos y configuración
 

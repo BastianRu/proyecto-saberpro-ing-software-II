@@ -1,0 +1,72 @@
+@startuml
+title Patrones GoF añadidos en la iteración 3
+skinparam classAttributeIconSize 0
+package "Strategy y Builder (simulacro-service, ADR-014)" {
+  interface SelectionCriterion {
+    +matches(ExamQuestion): boolean
+  }
+  class CompetenceCriterion
+  class TopicCriterion
+  class DifficultyCriterion
+  SelectionCriterion <|.. CompetenceCriterion
+  SelectionCriterion <|.. TopicCriterion
+  SelectionCriterion <|.. DifficultyCriterion
+  class SimulacroBuilder {
+    +withCriterion(SelectionCriterion): SimulacroBuilder
+    +withQuantity(Integer): SimulacroBuilder
+    +build(Collection<ExamQuestion>): Simulacro
+  }
+  SimulacroBuilder o--> SelectionCriterion : estrategia elegida
+  SimulacroBuilder ..> Simulacro : construye
+}
+package "Template Method (simulacro-service, ADR-019)" {
+  abstract class ResultBreakdown {
+    +{method} final breakdown(simulacros, minAnswered): Breakdown
+    #{abstract} groupOf(Simulacro, ExamQuestion): String
+    #{abstract} dimension(): String
+  }
+  class CompetenceBreakdown
+  class TopicBreakdown
+  class DifficultyBreakdown
+  ResultBreakdown <|-- CompetenceBreakdown
+  ResultBreakdown <|-- TopicBreakdown
+  ResultBreakdown <|-- DifficultyBreakdown
+  enum BreakdownDimension {
+    COMPETENCIA
+    TEMA
+    DIFICULTAD
+    +create(): ResultBreakdown
+  }
+  BreakdownDimension ..> ResultBreakdown : fábrica
+}
+package "Decorator (banco-service, ADR-021)" {
+  interface IEventPublisher {
+    +publish(QuestionCreatedEvent)
+    +publish(QuestionStateChangedEvent)
+  }
+  class RabbitEventPublisher
+  class ReliableEventPublisher {
+    +flushPending(): int
+  }
+  interface IEventOutbox {
+    +enqueue(QuestionEvent)
+    +hasPending(): boolean
+    +pending(int): List<StoredEvent>
+    +markDelivered(long)
+    +recordFailure(long, String)
+  }
+  IEventPublisher <|.. RabbitEventPublisher
+  IEventPublisher <|.. ReliableEventPublisher
+  ReliableEventPublisher o--> IEventPublisher : decorado
+  ReliableEventPublisher --> IEventOutbox
+}
+note bottom
+Patrones previos (State, Pipeline de filtros, Strategy de permisos por
+rol): ver docs/patrones.md.
+Respaldo:
+simulacro-service/.../domain/{SelectionCriterion,SimulacroBuilder,
+ResultBreakdown,BreakdownDimension}.java;
+banco-service/.../application/ReliableEventPublisher.java y
+port/out/IEventOutbox.java.
+end note
+@enduml

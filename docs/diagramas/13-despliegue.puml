@@ -1,0 +1,43 @@
+@startuml
+title Despliegue en ambiente de desarrollo local (Docker Compose)
+skinparam componentStyle rectangle
+node "Equipo del desarrollador" {
+  node "Docker Compose (docker-compose.yml + .env)" {
+    node "rabbitmq (rabbitmq:3.13-management)" as rmq {
+      [Exchange topic saberpro.events]
+    }
+    database "rabbitmq-data" as v0
+    node "auth-service :8081" as a
+    node "banco-service :8082" as b
+    node "revision-service :8083" as r
+    node "auditoria-service :8084" as u
+    node "simulacro-service :8085" as s
+    database "auth-data\n(auth.db)" as va
+    database "banco-data\n(banco.db)" as vb
+    database "revision-data\n(revision.db)" as vr
+    database "auditoria-data\n(auditoria.db)" as vu
+    database "simulacro-data\n(simulacro.db)" as vs
+  }
+  node "Cliente JavaFX\n(mvn javafx:run)" as ui
+}
+rmq --> v0
+a --> va
+b --> vb
+r --> vr
+u --> vu
+s --> vs
+a ..> rmq : AMQP 5672
+b ..> rmq : AMQP 5672
+r ..> rmq : AMQP 5672
+u ..> rmq : AMQP 5672
+r ..> b : REST
+s ..> b : REST
+ui ..> a : REST (login)
+note bottom
+Cada servicio se construye con su propio Dockerfile (Maven + JRE 17).
+AUTH_TOKEN_SECRET y RABBITMQ_PASSWORD se leen de .env;
+sin ellos Compose no arranca (ADR-018). Un puerto fijo por servicio y
+una sola copia de cada uno (ADR-022).
+Respaldo: docker-compose.yml, */Dockerfile, .env.example.
+end note
+@enduml

@@ -1,6 +1,6 @@
 # Pendientes de arquitectura y operación
 
-> Actualizado el 2026-11-22 tras verificar código de los cuatro servicios. Las decisiones que ya están implementadas se retiraron de este listado; las dudas que requieren acuerdo del equipo o del profesor continúan marcadas.
+> Actualizado el 2026-12-06 tras verificar el código de los cinco servicios. Las decisiones que ya están implementadas se retiraron de este listado; las dudas que requieren acuerdo del equipo o del profesor continúan marcadas.
 
 ## Resueltos en el código
 
@@ -20,7 +20,7 @@
 8. **Alcance HU05:** queda por definir la asignación automática de revisores; el formato de evaluación (HU05.3) está implementado con criterios y escala 1 a 5 por confirmar (ADR-017); ver `docs/decisiones-iteracion-2.md`.
 9. **Esquema temporal del token:** el formato de vencimiento ISO-8601 compartido debe seguir siendo interoperable. Acordar el tratamiento de zonas horarias antes de distribuir servicios en entornos heterogéneos.
 10. **CI y cobertura:** no se encontró `.github/workflows/` ni configuración de cobertura JaCoCo. Definir automatización y umbral si el curso lo exige.
-11. **Prueba de punta a punta:** el script anterior se eliminó por apuntar a `validacion-service`. Falta una prueba automatizada del flujo con los cuatro servicios y RabbitMQ.
+11. **Prueba de punta a punta:** el script anterior se eliminó por apuntar a `validacion-service`. Falta una prueba automatizada del flujo con los cinco servicios y RabbitMQ; la colección de Postman aún no incluye `simulacro-service`.
 12. **Documentación de usuario y prototipos:** confirmar material de usuario y prototipos, que no pueden inferirse del código.
 
 ## Pendientes del profesor
