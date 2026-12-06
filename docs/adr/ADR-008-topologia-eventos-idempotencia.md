@@ -17,4 +17,4 @@ El SAD y las decisiones documentan mensajería con eventos frente a integración
 
 ## Consecuencias
 
-Auditoría y Revisión pueden procesar de forma asíncrona y deduplicar. La publicación no es transaccional con la base de Banco (sin Outbox). Los consumidores reintentan 3 veces, pero no tienen DLQ declarada; un mensaje fallido puede descartarse tras agotar intentos. La consistencia entre Revisión y Banco no es atómica.
+Auditoría y Revisión pueden procesar de forma asíncrona y deduplicar. La publicación no es transaccional con la base de Banco (sin Outbox transaccional; desde SCRUM-70 los eventos que no se pueden publicar se guardan y se reenvían, ver ADR-021). Los consumidores reintentan 3 veces, pero no tienen DLQ declarada; un mensaje fallido puede descartarse tras agotar intentos. La consistencia entre Revisión y Banco no es atómica.

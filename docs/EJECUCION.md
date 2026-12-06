@@ -76,7 +76,7 @@ La colección de Postman vigente es `postman/saberpro-microservicios.postman_col
 En ejecución en contenedores, cada servicio guarda su base SQLite en `/app/data` dentro de su volumen dedicado (`auth-data`, `banco-data`, `revision-data`, `auditoria-data`, `simulacro-data`), y RabbitMQ persiste sus datos en `rabbitmq-data`. En ejecución local con Maven, cada SQLite se crea en el directorio desde el que se inicia su proceso (valores por defecto `jdbc:sqlite:*.db`). Los valores de configuración y variables de entorno admitidas pueden revisarse en:
 
 - `auth-service/src/main/resources/application.properties` (`AUTH_DB_URL`, `AUTH_TOKEN_SECRET`)
-- `banco-service/src/main/resources/application.properties` (`BANCO_DB_URL`, `BANCO_SAMPLE_DATA_ENABLED`, `AUTH_TOKEN_SECRET`, `RABBITMQ_*`)
+- `banco-service/src/main/resources/application.properties` (`BANCO_DB_URL`, `BANCO_SAMPLE_DATA_ENABLED`, `BANCO_OUTBOX_RETRY_MS`, `AUTH_TOKEN_SECRET`, `RABBITMQ_*`)
 - `revision-service/src/main/resources/application.properties` (`REVISION_DB_URL`, `REVISION_BANCO_URL`, `AUTH_TOKEN_SECRET`, `RABBITMQ_*`)
 - `auditoria-service/src/main/resources/application.properties` (`AUDITORIA_DB_URL`, `AUTH_TOKEN_SECRET`, `RABBITMQ_*`)
 - `simulacro-service/src/main/resources/application.properties` (`SIMULACRO_DB_URL`, `SIMULACRO_BANCO_URL`, `SIMULACRO_TIME_LIMIT_MINUTES`, `SIMULACRO_MIN_ANSWERED`, `AUTH_TOKEN_SECRET`)
@@ -88,5 +88,5 @@ En ejecución en contenedores, cada servicio guarda su base SQLite en `/app/data
 - No se encontró configuración de escalado horizontal, balanceador ni prueba de carga.
 - SQLite con una conexión compartida y métodos `synchronized` limita concurrencia y no sustenta evidencia de varias instancias compartiendo archivo.
 - Los listeners de Revisión y Auditoría tienen reintentos locales de hasta 3 intentos, sin cola DLQ declarada. Al agotarse, el mensaje no se reencola indefinidamente (`*.properties`).
-- Si RabbitMQ falla cuando Banco publica, el cambio de negocio puede persistir y el evento perderse; no se encontró Outbox.
+- Si RabbitMQ falla cuando Banco publica, el cambio de negocio persiste y el evento se guarda en `pending_events` para reenviarse en orden cuando el broker responda (ADR-021). Hay una ventana estrecha de pérdida si el proceso cae justo entre guardar el cambio y guardar el evento; los eventos de login de Auth no tienen reenvío.
 - No existe prueba automatizada de punta a punta; la verificación del flujo completo es manual con la colección de Postman.

@@ -28,7 +28,7 @@ Lo que ya existía: `auditoria-service` consume `question.*` del Banco y guarda 
 
 ## Consecuencias
 
-- Si el broker está caído, los intentos de inicio de sesión de ese lapso **se pierden** para la auditoría: no hay reintento ni Outbox (como en E-06 para el Banco). SCRUM-70 aborda la entrega fiable de eventos y debe cubrir también este publicador.
+- Si el broker está caído, los intentos de inicio de sesión de ese lapso **se pierden** para la auditoría: no hay reintento (a diferencia del Banco, que desde SCRUM-70 reenvía sus eventos: ADR-021). Se dejó fuera de ese alcance porque perder un registro de acceso no deja inconsistentes a otros servicios; si se quiere cubrir, el mismo diseño se replica en `auth-service`.
 - Un nombre de usuario escrito en un intento fallido puede ser cualquier texto; se recorta a 100 caracteres en el evento para que no se pueda inflar la tabla de auditoría.
 - `GET /auditoria/preguntas/{id}` sigue abierto a cualquier usuario con token válido (decisión previa, sin cambios aquí); queda como punto a revisar si se quiere endurecer.
 - No se verificó el flujo contra un RabbitMQ real en esta iteración; las pruebas cubren el contrato JSON de ambos lados, el adaptador con un publicador en memoria y el consumo mediante el servicio. La verificación de punta a punta queda con la prueba automatizada pendiente (`docs/PENDIENTES.md`, punto 11).

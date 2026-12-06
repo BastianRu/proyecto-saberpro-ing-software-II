@@ -159,7 +159,9 @@ Endpoints (todos con `Authorization: Bearer <token>`):
 | E-03 | `auditoria.preguntas` consume `question.*`; Revisión `revision.preguntas` consume `question.state-changed`. | `auditoria-service/.../config/AmqpConfig.java`; `revision-service/.../config/AmqpConfig.java`. |
 | E-04 | Consumidores descartan duplicados mediante `eventId` persistido. | `auditoria-service/.../config/AuditConfig.java` (`event_id UNIQUE`); `revision-service/.../config/ReviewConfig.java` (`processed_events`). |
 | E-05 | Consumidores reintentan hasta 3 veces; no se declara cola DLQ. Al agotar, `default-requeue-rejected=false`. | `revision-service/src/main/resources/application.properties`; `auditoria-service/src/main/resources/application.properties`. |
-| E-06 | Banco puede persistir una operación aun cuando falle publicación del evento; no hay Outbox. | `banco-service/.../service/QuestionService.java`. |
+| E-06 | Banco persiste la operación aunque falle la publicación del evento; no hay outbox transaccional (ventana residual si el proceso cae entre guardar el cambio y guardar el evento). | `banco-service/.../application/QuestionService.java`; ADR-021. |
+| E-10 | Un evento que el broker no acepta se guarda en `pending_events` y un scheduler lo reenvía cada `banco.outbox.retry-interval-ms` (5 s por defecto) hasta que se entrega. | `banco-service/.../application/ReliableEventPublisher.java`; `.../adapter/out/persistence/SQLiteEventOutbox.java`; `.../adapter/in/scheduling/OutboxRelayScheduler.java`. |
+| E-11 | Mientras haya eventos pendientes los nuevos se encolan detrás y el reenvío se detiene en el primer fallo: el broker recibe los eventos en el orden en que ocurrieron. La entrega es «al menos una vez»; los consumidores deduplican por `eventId` (E-04). | `banco-service/.../application/ReliableEventPublisher.java`. |
 | E-07 | Cada servicio usa una base SQLite propia; no hay FK entre bases de servicios. | `*/config/*Config.java`; `application.properties`; `revision-service/.../config/ReviewConfig.java`; `auditoria-service/.../config/AuditConfig.java`. |
 | E-08 | Auth publica `auth.login-succeeded` o `auth.login-failed` por cada intento de inicio de sesión (usuario, fecha, resultado y motivo; nunca la contraseña); `auditoria.accesos` consume `auth.*`. | `auth-service/.../adapter/out/messaging/RabbitAccessEventPublisher.java`; `auditoria-service/.../config/AmqpConfig.java`; ADR-020. |
 | E-09 | Si no se puede publicar el evento de inicio de sesión, el login sigue su curso (correcto o rechazado); la auditoría no bloquea el acceso. | `auth-service/.../application/UserService.java` (`publishSafely`). |
@@ -180,7 +182,7 @@ Fuentes de traducción HTTP: `*/api/ApiExceptionHandler.java` y `*Controller.jav
 
 1. Política de asignación de revisores (HU05); no está implementada según `docs/decisiones-iteracion-2.md`. El formato de evaluación (HU05.3) sí, con criterios y escala 1 a 5 propuestos y por confirmar (ADR-017).
 2. Retención/recuperación de mensajes tras agotar los 3 reintentos y necesidad de DLQ.
-3. Outbox o mecanismo alternativo de entrega fiable de eventos.
+3. Outbox transaccional que cierre la ventana residual de pérdida del reenvío (ADR-021) y reenvío para los eventos de Auth.
 4. Persistencia y despliegue que permitan demostrar escalabilidad con varias instancias.
 5. Gestión y rotación del secreto fuera de un entorno de desarrollo.
 6. Reglas académicas adicionales de calidad pedagógica no comprobables en los filtros actuales.
