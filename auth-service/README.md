@@ -148,14 +148,20 @@ auth-service/
     ├── main/
     │   ├── java/com/unicauca/lisw2t2g08/auth/
     │   │   ├── AuthServiceApplication.java
-    │   │   ├── access/    (IUserRepository, SQLiteUserRepository, Argon2PasswordHasher)
-    │   │   ├── api/       (AuthController, ApiExceptionHandler, DTOs)
-    │   │   ├── config/    (AuthConfig - base de datos, beans y TokenSigner)
-    │   │   ├── domain/    (User, Role, UserStatus, PasswordPolicy, AuthToken)
-    │   │   └── service/   (IUserService, UserService, TokenSigner y excepciones)
+    │   │   ├── domain/      (User, Role, UserStatus, PasswordPolicy, AuthToken)
+    │   │   ├── application/ (UserService, TokenSigner y excepciones)
+    │   │   │   └── port/
+    │   │   │       ├── in/  (IUserService)
+    │   │   │       └── out/ (IUserRepository, IPasswordHasher)
+    │   │   ├── adapter/
+    │   │   │   ├── in/rest/          (AuthController, ApiExceptionHandler)
+    │   │   │   └── out/
+    │   │   │       ├── persistence/  (SQLiteUserRepository)
+    │   │   │       └── security/     (Argon2PasswordHasher)
+    │   │   └── config/      (AuthConfig - base de datos y beans)
     │   └── resources/
     │       └── application.properties
     └── test/java/com/unicauca/lisw2t2g08/auth/
-        ├── api/       (AuthControllerTest)
-        └── service/   (TokenSignerTest, UserServiceTest, FakeUserRepository)
+        ├── adapter/in/rest/  (AuthControllerTest)
+        └── application/      (TokenSignerTest, UserServiceTest, FakeUserRepository)
 ```

@@ -11,13 +11,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import com.unicauca.lisw2t2g08.auth.access.Argon2PasswordHasher;
-import com.unicauca.lisw2t2g08.auth.access.IUserRepository;
-import com.unicauca.lisw2t2g08.auth.access.SQLiteUserRepository;
-import com.unicauca.lisw2t2g08.auth.domain.IPasswordHasher;
-import com.unicauca.lisw2t2g08.auth.service.IUserService;
-import com.unicauca.lisw2t2g08.auth.service.TokenSigner;
-import com.unicauca.lisw2t2g08.auth.service.UserService;
+import com.unicauca.lisw2t2g08.auth.adapter.out.security.Argon2PasswordHasher;
+import com.unicauca.lisw2t2g08.auth.application.port.out.IUserRepository;
+import com.unicauca.lisw2t2g08.auth.adapter.out.persistence.SQLiteUserRepository;
+import com.unicauca.lisw2t2g08.auth.application.port.out.IPasswordHasher;
+import com.unicauca.lisw2t2g08.auth.application.port.in.IUserService;
+import com.unicauca.lisw2t2g08.auth.application.TokenSigner;
+import com.unicauca.lisw2t2g08.auth.application.UserService;
 
 // Ensamblaje de dependencias (lo que en el monolito hacia MainApp)
 

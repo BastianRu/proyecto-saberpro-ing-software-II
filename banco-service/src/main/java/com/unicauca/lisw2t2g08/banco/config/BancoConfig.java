@@ -13,19 +13,19 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import com.unicauca.lisw2t2g08.banco.access.IQuestionRepository;
-import com.unicauca.lisw2t2g08.banco.access.QuestionSampleData;
-import com.unicauca.lisw2t2g08.banco.access.SQLiteQuestionRepository;
-import com.unicauca.lisw2t2g08.banco.events.IEventPublisher;
-import com.unicauca.lisw2t2g08.banco.events.RabbitEventPublisher;
-import com.unicauca.lisw2t2g08.banco.pipeline.QuestionPipeline;
-import com.unicauca.lisw2t2g08.banco.security.AdministratorTransitionStrategy;
-import com.unicauca.lisw2t2g08.banco.security.AuthorTransitionStrategy;
-import com.unicauca.lisw2t2g08.banco.security.ReviewerTransitionStrategy;
-import com.unicauca.lisw2t2g08.banco.security.TokenVerifier;
-import com.unicauca.lisw2t2g08.banco.security.TransitionAuthorizer;
-import com.unicauca.lisw2t2g08.banco.service.IQuestionService;
-import com.unicauca.lisw2t2g08.banco.service.QuestionService;
+import com.unicauca.lisw2t2g08.banco.application.port.out.IQuestionRepository;
+import com.unicauca.lisw2t2g08.banco.adapter.out.persistence.QuestionSampleData;
+import com.unicauca.lisw2t2g08.banco.adapter.out.persistence.SQLiteQuestionRepository;
+import com.unicauca.lisw2t2g08.banco.application.port.out.IEventPublisher;
+import com.unicauca.lisw2t2g08.banco.adapter.out.messaging.RabbitEventPublisher;
+import com.unicauca.lisw2t2g08.banco.domain.pipeline.QuestionPipeline;
+import com.unicauca.lisw2t2g08.banco.application.security.AdministratorTransitionStrategy;
+import com.unicauca.lisw2t2g08.banco.application.security.AuthorTransitionStrategy;
+import com.unicauca.lisw2t2g08.banco.application.security.ReviewerTransitionStrategy;
+import com.unicauca.lisw2t2g08.banco.adapter.in.security.TokenVerifier;
+import com.unicauca.lisw2t2g08.banco.application.security.TransitionAuthorizer;
+import com.unicauca.lisw2t2g08.banco.application.port.in.IQuestionService;
+import com.unicauca.lisw2t2g08.banco.application.QuestionService;
 
 /** Ensamblaje de dependencias (lo que en el monolito hacía MainApp). */
 @Configuration

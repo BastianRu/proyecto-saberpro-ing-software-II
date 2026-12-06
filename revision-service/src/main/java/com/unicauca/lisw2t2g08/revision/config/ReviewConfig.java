@@ -10,12 +10,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import com.unicauca.lisw2t2g08.revision.access.IReviewRepository;
-import com.unicauca.lisw2t2g08.revision.access.SQLiteReviewRepository;
-import com.unicauca.lisw2t2g08.revision.security.TokenVerifier;
-import com.unicauca.lisw2t2g08.revision.service.IBancoClient;
-import com.unicauca.lisw2t2g08.revision.service.RestBancoClient;
-import com.unicauca.lisw2t2g08.revision.service.ReviewService;
+import com.unicauca.lisw2t2g08.revision.application.port.out.IReviewRepository;
+import com.unicauca.lisw2t2g08.revision.adapter.out.persistence.SQLiteReviewRepository;
+import com.unicauca.lisw2t2g08.revision.adapter.in.security.TokenVerifier;
+import com.unicauca.lisw2t2g08.revision.application.port.out.IBancoClient;
+import com.unicauca.lisw2t2g08.revision.adapter.out.client.RestBancoClient;
+import com.unicauca.lisw2t2g08.revision.application.ReviewService;
 
 /** Ensamblaje de dependencias del servicio. */
 @Configuration

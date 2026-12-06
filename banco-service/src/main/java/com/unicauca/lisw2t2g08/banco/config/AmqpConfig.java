@@ -7,7 +7,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.unicauca.lisw2t2g08.banco.events.RabbitEventPublisher;
+import com.unicauca.lisw2t2g08.banco.adapter.out.messaging.RabbitEventPublisher;
 
 /** Infraestructura de mensajería: el exchange donde el Banco publica y el formato JSON de los eventos. */
 @Configuration

@@ -10,10 +10,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import com.unicauca.lisw2t2g08.auditoria.access.IAuditRepository;
-import com.unicauca.lisw2t2g08.auditoria.access.SQLiteAuditRepository;
-import com.unicauca.lisw2t2g08.auditoria.security.TokenVerifier;
-import com.unicauca.lisw2t2g08.auditoria.service.AuditService;
+import com.unicauca.lisw2t2g08.auditoria.application.port.out.IAuditRepository;
+import com.unicauca.lisw2t2g08.auditoria.adapter.out.persistence.SQLiteAuditRepository;
+import com.unicauca.lisw2t2g08.auditoria.adapter.in.security.TokenVerifier;
+import com.unicauca.lisw2t2g08.auditoria.application.AuditService;
 
 /** Ensamblaje de dependencias del servicio. */
 @Configuration
