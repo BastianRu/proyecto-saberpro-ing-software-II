@@ -22,5 +22,6 @@ Fechas derivadas del historial Git: cambios de implementación de la arquitectur
 | [ADR-019](ADR-019-template-method-desglose-de-resultados.md) | Template Method para desglosar resultados por competencia, tema o dificultad | Propuesta | 2026-12-06 |
 | [ADR-020](ADR-020-auditoria-de-accesos-y-actividad-por-usuario.md) | Auditoría de accesos (login correcto y fallido) y consulta de actividad por usuario | Propuesta | 2026-12-06 |
 | [ADR-021](ADR-021-reenvio-de-eventos-no-publicados.md) | Reenvío de eventos que no se pudieron publicar: cola persistente con Decorator y scheduler | Propuesta | 2026-12-06 |
+| [ADR-022](ADR-022-almacenamiento-para-varias-copias.md) | Almacenamiento para varias copias de un servicio: PostgreSQL conservando SQLite, con piloto en Auditoría | Propuesta (pendiente de decisión) | 2026-12-06 |
 
 > El SAD `entregables/sprint-2/SAD_Banco_Preguntas_Iteracion2.pdf`, §8, agrupa D-001 a D-008, pero indica que no existían ADR individuales. Estos archivos formalizan las decisiones ya documentadas; no añaden alternativas nuevas. Ver también `docs/decisiones-iteracion-2.md`.
