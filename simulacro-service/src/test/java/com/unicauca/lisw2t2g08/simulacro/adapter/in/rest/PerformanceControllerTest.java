@@ -289,4 +289,43 @@ class PerformanceControllerTest {
                 .andExpect(jsonPath("$.competences.strongest.competence").value("Lectura"))
                 .andExpect(jsonPath("$.competences.weakest.competence").value("Ciudadanas"));
     }
+
+    // ---- desglose por dimensión (Template Method)
+
+    @Test
+    void elDesglosePorCompetenciaCoincideConLaVistaDeCompetencias() throws Exception {
+        as("ana", "ESTUDIANTE", "/estadisticas/mias/desglose?por=competencia")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dimension").value("competencia"))
+                .andExpect(jsonPath("$.minAnswered").value(2))
+                .andExpect(jsonPath("$.groups.length()").value(2))
+                .andExpect(jsonPath("$.groups[0].name").value("Ciudadanas"))
+                .andExpect(jsonPath("$.groups[0].percentage").value(0.0))
+                .andExpect(jsonPath("$.groups[1].name").value("Lectura"))
+                .andExpect(jsonPath("$.groups[1].percentage").value(75.0))
+                .andExpect(jsonPath("$.strongest.name").value("Lectura"))
+                .andExpect(jsonPath("$.weakest.name").value("Ciudadanas"));
+    }
+
+    @Test
+    void elDesglosePorTemaYPorDificultadUsaLasMismasReglas() throws Exception {
+        // Todas las preguntas de prueba tienen el tema «Tema» y dificultad MEDIA: un solo grupo en cada caso
+        as("ana", "ESTUDIANTE", "/estadisticas/mias/desglose?por=tema")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dimension").value("tema"))
+                .andExpect(jsonPath("$.groups.length()").value(1))
+                .andExpect(jsonPath("$.groups[0].name").value("Tema"))
+                .andExpect(jsonPath("$.groups[0].total").value(6))
+                .andExpect(jsonPath("$.groups[0].correct").value(3))
+                .andExpect(jsonPath("$", not(hasKey("strongest"))));
+        as("ana", "ESTUDIANTE", "/estadisticas/mias/desglose?por=DIFICULTAD")
+                .andExpect(jsonPath("$.dimension").value("dificultad"))
+                .andExpect(jsonPath("$.groups[0].name").value("MEDIA"));
+    }
+
+    @Test
+    void unaDimensionInvalidaOAusenteEs400() throws Exception {
+        as("ana", "ESTUDIANTE", "/estadisticas/mias/desglose?por=color").andExpect(status().isBadRequest());
+        as("ana", "ESTUDIANTE", "/estadisticas/mias/desglose").andExpect(status().isBadRequest());
+    }
 }

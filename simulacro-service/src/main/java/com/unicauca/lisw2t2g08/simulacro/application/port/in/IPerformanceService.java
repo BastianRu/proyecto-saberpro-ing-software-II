@@ -3,6 +3,8 @@ package com.unicauca.lisw2t2g08.simulacro.application.port.in;
 import java.util.List;
 
 import com.unicauca.lisw2t2g08.simulacro.application.security.AuthenticatedUser;
+import com.unicauca.lisw2t2g08.simulacro.domain.Breakdown;
+import com.unicauca.lisw2t2g08.simulacro.domain.BreakdownDimension;
 import com.unicauca.lisw2t2g08.simulacro.domain.Performance;
 import com.unicauca.lisw2t2g08.simulacro.domain.StudentPerformance;
 
@@ -22,6 +24,14 @@ public interface IPerformanceService {
      * HU07.1 y HU07.2: desempeño propio del estudiante. Rol: {@code ESTUDIANTE}; cada uno ve solo el suyo.
      */
     Performance myPerformance(AuthenticatedUser user);
+
+    /**
+     * Desglose del desempeño propio por una dimensión (competencia, tema o dificultad) con la misma
+     * regla de mínimo de respondidas y destacando el mejor y el peor grupo. Rol: {@code ESTUDIANTE}.
+     *
+     * @throws IllegalArgumentException si la dimensión es nula.
+     */
+    Breakdown myBreakdown(AuthenticatedUser user, BreakdownDimension dimension);
 
     /**
      * HU07.3: desempeño de cada estudiante que tiene simulacros, ordenado por login. Roles:

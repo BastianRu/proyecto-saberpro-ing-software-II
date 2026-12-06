@@ -20,8 +20,8 @@ class PerformanceTest {
     private static final Instant DAY2 = Instant.parse("2026-12-02T10:00:00Z");
     private static final Instant DAY3 = Instant.parse("2026-12-03T10:00:00Z");
 
-    private static CompetencePerformance competence(Performance p, String name) {
-        return p.competences().stream().filter(c -> c.competence().equals(name)).findFirst().orElseThrow();
+    private static GroupPerformance competence(Performance p, String name) {
+        return p.competences().stream().filter(c -> c.name().equals(name)).findFirst().orElseThrow();
     }
 
     // ---- HU07.1: cantidad, promedio y evolución
@@ -103,7 +103,7 @@ class PerformanceTest {
         Performance p = Performance.of(List.of(
                 graded("s1", "ana", DAY1, "Lectura:2", "Lectura:2", "Lectura:0", "Lectura:-1")), 1);
 
-        CompetencePerformance lectura = competence(p, "Lectura");
+        GroupPerformance lectura = competence(p, "Lectura");
         assertEquals(4, lectura.total());
         assertEquals(3, lectura.answered());
         assertEquals(2, lectura.correct());
@@ -116,7 +116,7 @@ class PerformanceTest {
                 graded("s1", "ana", DAY1, "Lectura:2", "Lectura:0"),
                 graded("s2", "ana", DAY2, "Lectura:2", "Lectura:2")), 1);
 
-        CompetencePerformance lectura = competence(p, "Lectura");
+        GroupPerformance lectura = competence(p, "Lectura");
         assertEquals(4, lectura.total());
         assertEquals(3, lectura.correct());
         assertEquals(1, p.competences().size());
@@ -135,7 +135,7 @@ class PerformanceTest {
     void lasPreguntasSinCompetenciaNoSeAgrupan() {
         Performance p = Performance.of(List.of(graded("s1", "ana", DAY1, ":2", "  :2", "Lectura:2")), 1);
 
-        assertEquals(List.of("Lectura"), p.competences().stream().map(CompetencePerformance::competence).toList());
+        assertEquals(List.of("Lectura"), p.competences().stream().map(GroupPerformance::name).toList());
         assertEquals(100.0, p.average(), "pero esas preguntas sí cuentan en el puntaje del simulacro");
     }
 
@@ -145,7 +145,7 @@ class PerformanceTest {
                 graded("s1", "ana", DAY1, "Razonamiento:2", "Ciudadanas:2", "Lectura:2")), 1);
 
         assertEquals(List.of("Ciudadanas", "Lectura", "Razonamiento"),
-                p.competences().stream().map(CompetencePerformance::competence).toList());
+                p.competences().stream().map(GroupPerformance::name).toList());
     }
 
     @Test
@@ -175,8 +175,8 @@ class PerformanceTest {
                 "Ciudadanas:2", "Ciudadanas:0",   // 50 %
                 "Razonamiento:0", "Razonamiento:0")), 2); // 0 %
 
-        assertEquals("Lectura", p.strongest().competence());
-        assertEquals("Razonamiento", p.weakest().competence());
+        assertEquals("Lectura", p.strongest().name());
+        assertEquals("Razonamiento", p.weakest().name());
     }
 
     @Test
@@ -187,8 +187,8 @@ class PerformanceTest {
                 "Lectura:2", "Lectura:0",
                 "Ciudadanas:2", "Ciudadanas:2")), 2);
 
-        assertEquals("Ciudadanas", p.strongest().competence());
-        assertEquals("Lectura", p.weakest().competence());
+        assertEquals("Ciudadanas", p.strongest().name());
+        assertEquals("Lectura", p.weakest().name());
     }
 
     @Test
@@ -215,8 +215,8 @@ class PerformanceTest {
                 "Ciudadanas:2", "Ciudadanas:2",
                 "Lectura:0", "Lectura:0")), 2);
 
-        assertEquals("Ciudadanas", p.strongest().competence());
-        assertEquals("Lectura", p.weakest().competence());
+        assertEquals("Ciudadanas", p.strongest().name());
+        assertEquals("Lectura", p.weakest().name());
     }
 
     @Test
@@ -226,8 +226,8 @@ class PerformanceTest {
 
     @Test
     void unDesempenoDeCompetenciaIncoherenteSeRechaza() {
-        assertThrows(IllegalArgumentException.class, () -> new CompetencePerformance("L", 2, 3, 0, true));
-        assertThrows(IllegalArgumentException.class, () -> new CompetencePerformance("L", 2, 1, 2, true));
-        assertThrows(IllegalArgumentException.class, () -> new CompetencePerformance("L", 0, 0, 0, false));
+        assertThrows(IllegalArgumentException.class, () -> new GroupPerformance("L", 2, 3, 0, true));
+        assertThrows(IllegalArgumentException.class, () -> new GroupPerformance("L", 2, 1, 2, true));
+        assertThrows(IllegalArgumentException.class, () -> new GroupPerformance("L", 0, 0, 0, false));
     }
 }

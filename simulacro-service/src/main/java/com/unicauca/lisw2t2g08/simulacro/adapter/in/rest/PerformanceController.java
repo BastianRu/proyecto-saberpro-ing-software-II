@@ -6,13 +6,16 @@ import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.unicauca.lisw2t2g08.simulacro.adapter.in.security.BearerAuthFilter;
 import com.unicauca.lisw2t2g08.simulacro.application.port.in.IPerformanceService;
 import com.unicauca.lisw2t2g08.simulacro.application.security.AuthenticatedUser;
-import com.unicauca.lisw2t2g08.simulacro.domain.CompetencePerformance;
+import com.unicauca.lisw2t2g08.simulacro.domain.Breakdown;
+import com.unicauca.lisw2t2g08.simulacro.domain.BreakdownDimension;
+import com.unicauca.lisw2t2g08.simulacro.domain.GroupPerformance;
 import com.unicauca.lisw2t2g08.simulacro.domain.Performance;
 import com.unicauca.lisw2t2g08.simulacro.domain.ProgressPoint;
 import com.unicauca.lisw2t2g08.simulacro.domain.StudentPerformance;
@@ -44,8 +47,8 @@ public class PerformanceController {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record CompetenceView(String competence, int total, int answered, int correct, boolean evaluated,
                                  Double percentage) {
-        static CompetenceView of(CompetencePerformance c) {
-            return new CompetenceView(c.competence(), c.total(), c.answered(), c.correct(), c.evaluated(),
+        static CompetenceView of(GroupPerformance c) {
+            return new CompetenceView(c.name(), c.total(), c.answered(), c.correct(), c.evaluated(),
                     c.evaluated() ? c.percentage() : null);
         }
     }
@@ -58,6 +61,26 @@ public class PerformanceController {
             return new CompetencesView(p.minAnswered(), p.competences().stream().map(CompetenceView::of).toList(),
                     p.strongest() == null ? null : CompetenceView.of(p.strongest()),
                     p.weakest() == null ? null : CompetenceView.of(p.weakest()));
+        }
+    }
+
+    /** Un grupo del desglose (competencia, tema o dificultad); sin porcentaje si no alcanzó el mínimo. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record GroupView(String name, int total, int answered, int correct, boolean evaluated, Double percentage) {
+        static GroupView of(GroupPerformance g) {
+            return new GroupView(g.name(), g.total(), g.answered(), g.correct(), g.evaluated(),
+                    g.evaluated() ? g.percentage() : null);
+        }
+    }
+
+    /** Desglose por una dimensión elegida: {@code dimension} dice cuál. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record BreakdownView(String dimension, int minAnswered, List<GroupView> groups, GroupView strongest,
+                                GroupView weakest) {
+        static BreakdownView of(Breakdown b) {
+            return new BreakdownView(b.dimension(), b.minAnswered(), b.groups().stream().map(GroupView::of).toList(),
+                    b.strongest() == null ? null : GroupView.of(b.strongest()),
+                    b.weakest() == null ? null : GroupView.of(b.weakest()));
         }
     }
 
@@ -96,6 +119,13 @@ public class PerformanceController {
     @GetMapping("/estadisticas/mias/competencias")
     public CompetencesView myCompetences(@RequestAttribute(BearerAuthFilter.USER_ATTRIBUTE) AuthenticatedUser user) {
         return CompetencesView.of(service.myPerformance(user));
+    }
+
+    /** Desglose propio por {@code por} = competencia, tema o dificultad (400 si es otra cosa). */
+    @GetMapping("/estadisticas/mias/desglose")
+    public BreakdownView myBreakdown(@RequestParam(name = "por", required = false) String dimension,
+                                     @RequestAttribute(BearerAuthFilter.USER_ATTRIBUTE) AuthenticatedUser user) {
+        return BreakdownView.of(service.myBreakdown(user, BreakdownDimension.parse(dimension)));
     }
 
     /** HU07.3: resumen de cada estudiante. */

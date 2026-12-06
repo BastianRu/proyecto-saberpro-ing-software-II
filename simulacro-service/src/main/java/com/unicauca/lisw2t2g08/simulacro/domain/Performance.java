@@ -2,11 +2,7 @@ package com.unicauca.lisw2t2g08.simulacro.domain;
 
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.TreeMap;
 
 /**
  * Desempeño calculado sobre un conjunto de simulacros: cuántos hay, su puntaje promedio, cómo
@@ -36,8 +32,8 @@ import java.util.TreeMap;
  * @param weakest       competencia evaluada con peor porcentaje, o null.
  */
 public record Performance(int minAnswered, int simulacros, Double average, List<ProgressPoint> evolution,
-                          List<CompetencePerformance> competences, CompetencePerformance strongest,
-                          CompetencePerformance weakest) {
+                          List<GroupPerformance> competences, GroupPerformance strongest,
+                          GroupPerformance weakest) {
 
     /**
      * Calcula el desempeño sobre los simulacros dados; los que no están calificados se ignoran.
@@ -58,23 +54,10 @@ public record Performance(int minAnswered, int simulacros, Double average, List<
         List<ProgressPoint> evolution = graded.stream()
                 .map(s -> new ProgressPoint(s.id(), s.submittedAt(), s.score().orElseThrow().percentage()))
                 .toList();
-        List<CompetencePerformance> competences = byCompetence(graded, minAnswered);
-
-        List<CompetencePerformance> evaluated = competences.stream().filter(CompetencePerformance::evaluated).toList();
-        CompetencePerformance strongest = null;
-        CompetencePerformance weakest = null;
-        if (evaluated.size() >= 2) {
-            // sorted es estable: ante un empate queda primero la que va antes en el orden alfabético
-            CompetencePerformance best = evaluated.stream()
-                    .sorted(Comparator.comparingDouble(CompetencePerformance::percentage).reversed()).findFirst().orElseThrow();
-            CompetencePerformance worst = evaluated.stream()
-                    .sorted(Comparator.comparingDouble(CompetencePerformance::percentage)).findFirst().orElseThrow();
-            if (best.percentage() > worst.percentage()) {
-                strongest = best;
-                weakest = worst;
-            }
-        }
-        return new Performance(minAnswered, graded.size(), average(graded), evolution, competences, strongest, weakest);
+        // Las competencias las calcula la plantilla ResultBreakdown (la misma que usa cualquier otro desglose)
+        Breakdown byCompetence = new CompetenceBreakdown().breakdown(graded, minAnswered);
+        return new Performance(minAnswered, graded.size(), average(graded), evolution, byCompetence.groups(),
+                byCompetence.strongest(), byCompetence.weakest());
     }
 
     // Promedio de los porcentajes sin redondear de cada simulacro; el redondeo se hace una sola vez al final
@@ -87,36 +70,5 @@ public record Performance(int minAnswered, int simulacros, Double average, List<
             return score.correct() * 100.0 / score.total();
         }).average().orElseThrow();
         return Math.round(mean * 10) / 10.0;
-    }
-
-    // Agrupa por competencia ignorando mayúsculas y espacios en los extremos (como SimulacroFilter)
-    private static List<CompetencePerformance> byCompetence(List<Simulacro> graded, int minAnswered) {
-        Map<String, String> displayNames = new TreeMap<>();
-        Map<String, int[]> counts = new HashMap<>(); // [presentadas, respondidas, acertadas]
-        for (Simulacro simulacro : graded) {
-            List<ExamQuestion> questions = simulacro.questions();
-            List<QuestionResult> results = simulacro.results(); // mismo orden que las preguntas
-            for (int i = 0; i < questions.size(); i++) {
-                String name = questions.get(i).competence().trim();
-                if (name.isEmpty()) {
-                    continue;
-                }
-                String key = name.toLowerCase(Locale.ROOT);
-                displayNames.putIfAbsent(key, name);
-                int[] tally = counts.computeIfAbsent(key, k -> new int[3]);
-                QuestionResult result = results.get(i);
-                tally[0]++;
-                if (result.selectedOption() != null) {
-                    tally[1]++;
-                }
-                if (result.correct()) {
-                    tally[2]++;
-                }
-            }
-        }
-        return displayNames.entrySet().stream().map(e -> {
-            int[] tally = counts.get(e.getKey());
-            return new CompetencePerformance(e.getValue(), tally[0], tally[1], tally[2], tally[1] >= minAnswered);
-        }).toList();
     }
 }

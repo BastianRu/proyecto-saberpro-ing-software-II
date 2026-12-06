@@ -15,6 +15,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.unicauca.lisw2t2g08.simulacro.application.security.AuthenticatedUser;
+import com.unicauca.lisw2t2g08.simulacro.domain.Breakdown;
+import com.unicauca.lisw2t2g08.simulacro.domain.BreakdownDimension;
 import com.unicauca.lisw2t2g08.simulacro.domain.ForbiddenOperationException;
 import com.unicauca.lisw2t2g08.simulacro.domain.GradedSimulacros;
 import com.unicauca.lisw2t2g08.simulacro.domain.Performance;
@@ -140,9 +142,9 @@ class PerformanceServiceTest {
 
         assertEquals(2, p.simulacros());
         assertEquals(List.of("Ciudadanas", "Lectura"),
-                p.competences().stream().map(c -> c.competence()).toList());
-        assertEquals("Ciudadanas", p.strongest().competence()); // 100 % frente a 50 %
-        assertEquals("Lectura", p.weakest().competence());
+                p.competences().stream().map(c -> c.name()).toList());
+        assertEquals("Ciudadanas", p.strongest().name()); // 100 % frente a 50 %
+        assertEquals("Lectura", p.weakest().name());
     }
 
     @Test
@@ -156,11 +158,11 @@ class PerformanceServiceTest {
 
         assertEquals(3, p.simulacros());
         // Lectura: 5 presentadas y 2 acertadas (ana 2 de 3, beto 0 de 2); Ciudadanas: 2 de 2
-        var lectura = p.competences().stream().filter(c -> c.competence().equals("Lectura")).findFirst().orElseThrow();
+        var lectura = p.competences().stream().filter(c -> c.name().equals("Lectura")).findFirst().orElseThrow();
         assertEquals(5, lectura.total());
         assertEquals(2, lectura.correct());
-        assertEquals("Ciudadanas", p.strongest().competence());
-        assertEquals("Lectura", p.weakest().competence());
+        assertEquals("Ciudadanas", p.strongest().name());
+        assertEquals("Lectura", p.weakest().name());
     }
 
     @Test
@@ -185,5 +187,31 @@ class PerformanceServiceTest {
     @Test
     void elMinimoDeRespondidasDebeSerAlMenosUno() {
         assertThrows(IllegalArgumentException.class, () -> new PerformanceService(repository, clock, 0));
+    }
+
+    // ---- desglose por dimensión
+
+    @Test
+    void elEstudianteDesglosaSoloLoSuyoPorLaDimensionPedida() {
+        Breakdown b = service.myBreakdown(ANA, BreakdownDimension.COMPETENCIA);
+
+        assertEquals("competencia", b.dimension());
+        assertEquals(List.of("Ciudadanas", "Lectura"), b.groups().stream().map(g -> g.name()).toList());
+        // Lectura de ana: 2 de 3; la de beto (0 de 2) no se mezcla
+        assertEquals(2, b.groups().get(1).correct());
+        assertEquals(3, b.groups().get(1).total());
+    }
+
+    @Test
+    void elDesgloseSeAplicaConLaMismaReglaDeMinimo() {
+        Breakdown exigente = new PerformanceService(repository, clock, 3).myBreakdown(ANA, BreakdownDimension.TEMA);
+
+        assertEquals(3, exigente.minAnswered());
+    }
+
+    @Test
+    void soloUnEstudiantePuedeDesglosarYLaDimensionEsObligatoria() {
+        assertThrows(ForbiddenOperationException.class, () -> service.myBreakdown(DOCENTE, BreakdownDimension.TEMA));
+        assertThrows(IllegalArgumentException.class, () -> service.myBreakdown(ANA, null));
     }
 }

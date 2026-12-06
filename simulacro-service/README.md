@@ -17,7 +17,8 @@ Microservicio de **Simulacros** (puerto `8085`, base de datos propia `simulacro.
 com.unicauca.lisw2t2g08.simulacro
 ├── domain/        Simulacro (agregado con estado), ExamQuestion, Score, SimulacroFilter, SimulacroBuilder (Builder),
 │                  SelectionCriterion + Competence/Topic/DifficultyCriterion (Strategy),
-│                  Performance, CompetencePerformance, ProgressPoint (cálculo de desempeño)
+│                  Performance, ProgressPoint (cálculo de desempeño),
+│                  ResultBreakdown + Competence/Topic/DifficultyBreakdown (Template Method)
 ├── application/   SimulacroService, PerformanceService; port/in: ISimulacroService, IPerformanceService; port/out: IQuestionBankClient, ISimulacroRepository
 ├── adapter/in/    rest (SimulacroController, PerformanceController, ApiExceptionHandler), security (BearerAuthFilter, TokenVerifier)
 ├── adapter/out/   client (RestQuestionBankClient), persistence (SQLiteSimulacroRepository)
@@ -51,6 +52,7 @@ com.unicauca.lisw2t2g08.simulacro
 | `GET` | `/simulacros` — historial propio, del más reciente al más antiguo (fecha, filtros, puntaje); el detalle es `GET /simulacros/{id}` | `200`, `403` |
 | `GET` | `/estadisticas/mias` — cantidad, promedio y evolución del puntaje | `200`, `403` |
 | `GET` | `/estadisticas/mias/competencias` — aciertos por competencia, mejor y peor | `200`, `403` |
+| `GET` | `/estadisticas/mias/desglose?por=competencia\|tema\|dificultad` — mismo cálculo por otra dimensión (Template Method) | `200`, `400`, `403` |
 | `GET` | `/reportes/estudiantes` — resumen de cada estudiante (docente, administrador) | `200`, `403` |
 | `GET` | `/reportes/estudiantes/{login}` — progreso y competencias de un estudiante | `200`, `403` |
 | `GET` | `/reportes/competencias` — competencias de todos los estudiantes juntos | `200`, `403` |

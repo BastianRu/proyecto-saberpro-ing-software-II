@@ -11,6 +11,8 @@ import java.util.stream.Collectors;
 import com.unicauca.lisw2t2g08.simulacro.application.port.in.IPerformanceService;
 import com.unicauca.lisw2t2g08.simulacro.application.port.out.ISimulacroRepository;
 import com.unicauca.lisw2t2g08.simulacro.application.security.AuthenticatedUser;
+import com.unicauca.lisw2t2g08.simulacro.domain.Breakdown;
+import com.unicauca.lisw2t2g08.simulacro.domain.BreakdownDimension;
 import com.unicauca.lisw2t2g08.simulacro.domain.ForbiddenOperationException;
 import com.unicauca.lisw2t2g08.simulacro.domain.Performance;
 import com.unicauca.lisw2t2g08.simulacro.domain.Simulacro;
@@ -54,6 +56,18 @@ public class PerformanceService implements IPerformanceService {
                     "Solo un estudiante tiene estadísticas propias; el rol " + user.role() + " no puede");
         }
         return Performance.of(settled(repository.findByStudent(user.login())), minAnswered);
+    }
+
+    @Override
+    public Breakdown myBreakdown(AuthenticatedUser user, BreakdownDimension dimension) {
+        if (!STUDENT_ROLE.equals(user.role())) {
+            throw new ForbiddenOperationException(
+                    "Solo un estudiante tiene estadísticas propias; el rol " + user.role() + " no puede");
+        }
+        if (dimension == null) {
+            throw new IllegalArgumentException("Falta la dimensión del desglose");
+        }
+        return dimension.create().breakdown(settled(repository.findByStudent(user.login())), minAnswered);
     }
 
     @Override
