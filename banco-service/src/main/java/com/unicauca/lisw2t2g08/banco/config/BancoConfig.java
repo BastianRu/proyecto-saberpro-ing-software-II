@@ -12,6 +12,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.unicauca.lisw2t2g08.banco.adapter.out.persistence.SQLiteEventOutbox;
+import com.unicauca.lisw2t2g08.banco.application.ReliableEventPublisher;
+import com.unicauca.lisw2t2g08.banco.application.port.out.IEventOutbox;
 
 import com.unicauca.lisw2t2g08.banco.application.port.out.IQuestionRepository;
 import com.unicauca.lisw2t2g08.banco.adapter.out.persistence.QuestionSampleData;
@@ -29,12 +35,14 @@ import com.unicauca.lisw2t2g08.banco.application.QuestionService;
 
 /** Ensamblaje de dependencias (lo que en el monolito hacía MainApp). */
 @Configuration
+@EnableScheduling
 public class BancoConfig {
 
     @Bean(destroyMethod = "close")
     public Connection connection(@Value("${banco.db.url}") String url) throws SQLException {
         Connection connection = DriverManager.getConnection(url);
         initializeSchema(connection);
+        SQLiteEventOutbox.createSchema(connection);
         return connection;
     }
 
@@ -65,8 +73,14 @@ public class BancoConfig {
     }
 
     @Bean
-    public IEventPublisher eventPublisher(RabbitTemplate rabbitTemplate) {
-        return new RabbitEventPublisher(rabbitTemplate);
+    public IEventOutbox eventOutbox(Connection connection, ObjectMapper mapper) {
+        return new SQLiteEventOutbox(connection, mapper);
+    }
+
+    // Publicador con reenvío: es el único IEventPublisher del contexto; el real (RabbitMQ) queda dentro
+    @Bean
+    public ReliableEventPublisher eventPublisher(IEventOutbox outbox, RabbitTemplate rabbitTemplate) {
+        return new ReliableEventPublisher(new RabbitEventPublisher(rabbitTemplate), outbox);
     }
 
     @Bean

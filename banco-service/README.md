@@ -10,7 +10,7 @@ Gestiona el ciclo de vida de las preguntas de selección múltiple con única re
 1. **Preguntas (HU02):** crear, consultar con filtros y modificar (solo en Borrador).
 2. **Validación estructural (HU03):** pipeline de 7 filtros (RF-05, RF-08 a RF-13). Si falla, responde `422` con la lista de errores y no guarda.
 3. **Ciclo de vida (HU04):** 7 estados implementados con el **patrón State** (una clase por estado, doble despacho; sin `switch` ni tabla de transiciones).
-4. **Eventos:** publica `QuestionCreated` y `QuestionStateChanged` en RabbitMQ (exchange `saberpro.events`). Los consumen Revisión y Auditoría.
+4. **Eventos:** publica `QuestionCreated` y `QuestionStateChanged` en RabbitMQ (exchange `saberpro.events`). Los consumen Revisión y Auditoría. Si el broker no responde, los guarda y los reenvía después, en orden.
 5. **Seguridad (HU01/RF-03):** verifica localmente el token firmado por `auth-service` y aplica la matriz de roles.
 
 ## Matriz de roles
@@ -60,5 +60,5 @@ Configuración en `application.properties`: `banco.db.url`, `auth.token.secret` 
 Colección de Postman con todo el flujo: `postman/saberpro-microservicios.postman_collection.json` (en la raíz).
 
 ## Límites conocidos
-- Si RabbitMQ está caído al guardar, el cambio se persiste pero el evento se pierde (se registra una advertencia). La solución completa sería un *outbox* transaccional.
+- Si RabbitMQ está caído al guardar, el cambio se persiste y el evento queda en la tabla `pending_events`; un scheduler lo reenvía en orden cada `BANCO_OUTBOX_RETRY_MS` (5000 ms por defecto) hasta que se entrega (ADR-021). Queda una ventana estrecha de pérdida si el proceso cae entre guardar el cambio y guardar el evento: la cerraría un *outbox* transaccional.
 - SQLite con una única conexión compartida: no admite varias instancias del servicio sobre el mismo archivo.

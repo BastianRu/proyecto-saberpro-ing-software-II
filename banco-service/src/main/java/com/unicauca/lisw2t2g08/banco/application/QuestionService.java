@@ -136,8 +136,10 @@ public class QuestionService implements IQuestionService {
         return new QuestionStatistics(counts);
     }
 
-    // El cambio ya está guardado: si el broker falla no se revierte, solo se deja constancia.
-    // Limitación conocida: ese evento se pierde (la solución completa sería un outbox transaccional).
+    // El cambio ya está guardado: si publicar falla no se revierte, solo se deja constancia.
+    // Que el broker esté caído ya no pierde el evento: ReliableEventPublisher lo guarda y lo reenvía
+    // (SCRUM-70). Esto solo atrapa lo que ni siquiera ese publicador pudo manejar, por ejemplo que
+    // la base de datos también falle al guardar el evento pendiente.
     private void publishSafely(Runnable publication) {
         try {
             publication.run();

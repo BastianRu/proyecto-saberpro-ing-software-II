@@ -7,5 +7,11 @@ import java.time.Instant;
  * Los estados viajan como texto (código) para no acoplar a los consumidores a las clases del Banco.
  */
 public record QuestionStateChangedEvent(String eventId, String questionId, String previousState,
-                                        String newState, String username, Instant occurredAt) {
+                                        String newState, String username, Instant occurredAt)
+        implements QuestionEvent {
+
+    @Override
+    public void deliverTo(IEventPublisher publisher) {
+        publisher.publish(this);
+    }
 }
