@@ -9,6 +9,7 @@ import com.unicauca.lisw2t2g08.service.IAuthClient;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
@@ -60,21 +61,48 @@ public class MainMenuView {
       Button questionBankButton = new Button("Banco de preguntas");
       questionBankButton.setOnAction(e -> {
         questionBank.setCurrentUser(user);
-        questionBank.show();
+        guarded(questionBank::show);
       });
       layout.getChildren().add(questionBankButton);
+    }
+
+    if (canReview(user.getRole())) {
+      Button reviewButton = new Button("Revisión por pares");
+      reviewButton.setOnAction(e -> {
+        questionBank.setCurrentUser(user);
+        guarded(questionBank::showReviews);
+      });
+      layout.getChildren().add(reviewButton);
     }
 
 
     Button logoutButton = new Button("Cerrar sesión");
     logoutButton.setOnAction(e -> {
       questionBank.close();
+      questionBank.setCurrentUser(null); // los servicios dejan de recibir el token
       LoginView loginView = new LoginView(stage, authClient, questionBank);
       stage.setScene(loginView.getScene());
     });
     layout.getChildren().add(logoutButton);
 
     return new Scene(layout, 400, 300);
+  }
+
+  // Abrir una ventana consulta los servicios; si alguno no responde se avisa en vez de dejar el error sin atender
+  private void guarded(Runnable action) {
+    try {
+      action.run();
+    } catch (IllegalStateException | IllegalArgumentException ex) {
+      Alert alert = new Alert(Alert.AlertType.ERROR, ex.getMessage());
+      alert.initOwner(stage);
+      alert.setHeaderText(null);
+      alert.showAndWait();
+    }
+  }
+
+  // Roles que dictaminan revisiones (los mismos que acepta revision-service)
+  private boolean canReview(Role role) {
+    return role == Role.ADMINISTRADOR || role == Role.REVISOR;
   }
 
   // Roles que gestionan el estado de las preguntas del banco
@@ -89,7 +117,7 @@ public class MainMenuView {
             case AUTOR_PREGUNTAS:
                 return List.of("Crear pregunta", "Mis preguntas");
             case REVISOR:
-                return List.of("Preguntas pendientes de revisión");
+                return List.of();
             case DOCENTE:
                 return List.of("Mis cursos", "Generar examen");
             case ESTUDIANTE:

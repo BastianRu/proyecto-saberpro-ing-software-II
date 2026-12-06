@@ -13,7 +13,8 @@ import com.unicauca.lisw2t2g08.domain.QuestionStatistics;
 /**
  * Abstraccion del servicio de preguntas, es decir, del modelo del micro patron
  * MVC. Declara unicamente las operaciones de negocio que la capa de
- * presentacion necesita.
+ * presentacion necesita. La implementacion vigente ({@code RestQuestionService})
+ * las delega en banco-service; las reglas de negocio viven alli.
  *
  * DIP: el controlador depende de esta interfaz y no de la implementacion
  * concreta. ISP: los metodos de suscripcion de observadores quedan en Subject,
@@ -33,20 +34,12 @@ public interface IQuestionService {
     Optional<Question> findById(String id);
 
     /**
-     * Registra una pregunta nueva.
-     *
-     * @param question pregunta a registrar.
-     * @return true si se registro.
-     */
-    boolean registerQuestion(Question question);
-
-    /**
      * RF-04: crea una pregunta nueva en estado Borrador. El borrador debe
      * superar la validacion estructural (RF-05, RF-08 a RF-13).
      *
      * @param draft datos de la pregunta.
      * @return la pregunta creada, con su id asignado.
-     * @throws com.unicauca.lisw2t2g08.pipeline.ValidationException si incumple alguna regla.
+     * @throws com.unicauca.lisw2t2g08.service.ValidationException si incumple alguna regla.
      */
     Question createQuestion(QuestionDraft draft);
 
@@ -58,7 +51,7 @@ public interface IQuestionService {
      * @param draft nuevos datos de la pregunta.
      * @return la pregunta modificada.
      * @throws IllegalStateException si la pregunta no existe o no esta en Borrador.
-     * @throws com.unicauca.lisw2t2g08.pipeline.ValidationException si incumple alguna regla.
+     * @throws com.unicauca.lisw2t2g08.service.ValidationException si incumple alguna regla.
      */
     Question updateQuestion(String id, QuestionDraft draft);
 

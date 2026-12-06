@@ -1,11 +1,11 @@
-package com.unicauca.lisw2t2g08.pipeline;
+package com.unicauca.lisw2t2g08.service;
 
 import java.util.List;
 
 /**
- * Se lanza cuando un filtro detecta que la pregunta incumple alguna regla
- * estructural de HE 3. Acumula todos los errores del filtro que la lanza para
- * que la interfaz pueda mostrarlos de una vez.
+ * Se lanza cuando banco-service rechaza una pregunta (HTTP 422) porque incumple
+ * alguna regla de la validacion estructural (HE 3). La validacion vive en el
+ * servicio; el cliente solo recibe la lista de errores para mostrarlos de una vez.
  */
 public class ValidationException extends RuntimeException {
 

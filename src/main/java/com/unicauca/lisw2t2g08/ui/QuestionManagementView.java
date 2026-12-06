@@ -96,7 +96,14 @@ public class QuestionManagementView {
     }
 
     private void search(String keepSelectedId) {
-        List<Question> questions = controller.searchQuestions(currentQuery());
+        List<Question> questions;
+        try {
+            questions = controller.searchQuestions(currentQuery());
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            // El Banco puede no responder o rechazar la sesion: se avisa y se conserva lo que habia en pantalla
+            showMessage(Alert.AlertType.ERROR, e.getMessage());
+            return;
+        }
         questionCombo.getItems().setAll(questions);
         if (questions.isEmpty()) {
             clearDetail();
@@ -246,7 +253,13 @@ public class QuestionManagementView {
             showMessage(Alert.AlertType.WARNING, "Primero seleccione una pregunta");
             return;
         }
-        Optional<Question> found = controller.findById(selected.getId());
+        Optional<Question> found;
+        try {
+            found = controller.findById(selected.getId());
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            showMessage(Alert.AlertType.ERROR, e.getMessage());
+            return;
+        }
         if (found.isEmpty()) {
             showMessage(Alert.AlertType.WARNING, "La pregunta ya no existe en el banco");
             return;
@@ -352,9 +365,17 @@ public class QuestionManagementView {
      * @param questionId identificador de la pregunta.
      */
     private void showHistory(String questionId) {
-        List<QuestionStateChange> history = controller.stateHistory(questionId);
+        List<QuestionStateChange> history;
+        try {
+            history = controller.stateHistory(questionId);
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            // El historial lo guarda auditoria-service: si no responde, la pregunta se sigue pudiendo gestionar
+            historyArea.setText("No se pudo consultar el historial: " + e.getMessage());
+            return;
+        }
         if (history.isEmpty()) {
-            historyArea.setText("Sin cambios de estado registrados.");
+            // Auditoria recibe los cambios por eventos asincronos, asi que un cambio muy reciente puede tardar
+            historyArea.setText("Sin cambios de estado registrados todavia.");
             return;
         }
         StringBuilder text = new StringBuilder();

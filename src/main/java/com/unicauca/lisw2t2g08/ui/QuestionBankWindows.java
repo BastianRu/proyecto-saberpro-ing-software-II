@@ -1,13 +1,16 @@
 package com.unicauca.lisw2t2g08.ui;
 
+import com.unicauca.lisw2t2g08.domain.CurrentSession;
 import com.unicauca.lisw2t2g08.domain.Session;
 import com.unicauca.lisw2t2g08.infra.Subject;
+import com.unicauca.lisw2t2g08.service.IReviewService;
 
 import javafx.stage.Stage;
 
 /**
- * Abre y cierra las tres ventanas del banco de preguntas: la vista principal
- * del MVC y las dos vistas observadoras.
+ * Abre y cierra las ventanas de la aplicacion que trabajan con los servicios: las tres del banco de
+ * preguntas (la vista principal del MVC y las dos observadoras) y la de revision por pares.
+ * Tambien mantiene la sesion activa, de la que los clientes REST toman el token.
  *
  * Las ventanas se crean la primera vez que se abren y las vistas observadoras
  * se suscriben al sujeto en ese momento (patron Observer). La vista principal
@@ -21,6 +24,10 @@ public class QuestionBankWindows {
     private QuestionManagementView managementView;
     private QuestionStatisticsView statisticsView;
     private QuestionChartView chartView;
+    private ReviewView reviewView;
+
+    private final IReviewService reviews;
+    private final CurrentSession session;
 
     /** Usuario con sesión iniciada, usado para auditar los cambios de estado. */
     private Session currentUser;
@@ -28,20 +35,31 @@ public class QuestionBankWindows {
     /**
      * @param controller controlador del MVC usado por la vista principal.
      * @param subject    sujeto observable que notifica los cambios de estado.
+     * @param reviews    casos de uso de revision por pares.
+     * @param session    sesion activa que comparten los clientes REST.
      */
-    public QuestionBankWindows(QuestionController controller, Subject subject) {
+    public QuestionBankWindows(QuestionController controller, Subject subject, IReviewService reviews,
+                               CurrentSession session) {
         this.controller = controller;
         this.subject = subject;
+        this.reviews = reviews;
+        this.session = session;
     }
 
     /**
      * Establece el usuario de la sesión activa para que los cambios de estado
      * queden registrados a su nombre en el historial (HU04-01).
      *
-     * @param currentUser usuario que inició sesión; puede ser null.
+     * @param currentUser usuario que inició sesión; null al cerrar sesión, lo que también deja
+     *                    de enviar el token a los servicios.
      */
     public void setCurrentUser(Session currentUser) {
         this.currentUser = currentUser;
+        if (currentUser == null) {
+            session.clear();
+        } else {
+            session.set(currentUser);
+        }
     }
 
     /**
@@ -68,9 +86,23 @@ public class QuestionBankWindows {
     }
 
     /**
+     * Muestra la ventana de revision por pares, creandola la primera vez, con la lista actualizada.
+     */
+    public void showReviews() {
+        if (reviewView == null) {
+            reviewView = new ReviewView(new Stage(), reviews, controller);
+        }
+        reviewView.reload();
+        showAt(reviewView.getStage(), 60, 60);
+    }
+
+    /**
      * Oculta las ventanas abiertas, por ejemplo al cerrar sesion.
      */
     public void close() {
+        if (reviewView != null) {
+            reviewView.getStage().hide();
+        }
         if (managementView == null) {
             return;
         }

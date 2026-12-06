@@ -6,7 +6,7 @@ import java.util.List;
 import com.unicauca.lisw2t2g08.domain.DifficultyLevel;
 import com.unicauca.lisw2t2g08.domain.Question;
 import com.unicauca.lisw2t2g08.domain.QuestionDraft;
-import com.unicauca.lisw2t2g08.pipeline.ValidationException;
+import com.unicauca.lisw2t2g08.service.ValidationException;
 
 import javafx.geometry.Insets;
 import javafx.scene.Scene;

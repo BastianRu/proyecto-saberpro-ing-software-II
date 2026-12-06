@@ -48,11 +48,6 @@ class QuestionControllerTest {
         }
 
         @Override
-        public boolean registerQuestion(Question question) {
-            return true;
-        }
-
-        @Override
         public Question createQuestion(QuestionDraft draft) {
             return question();
         }
