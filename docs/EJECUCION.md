@@ -1,6 +1,6 @@
 # Guía de ejecución de los microservicios
 
-Guía para iniciar los servicios que existen en esta iteración. El proyecto mantiene además el cliente JavaFX heredado en `src/`; sus operaciones de Banco aún son locales y no forman parte de este flujo remoto.
+Guía para iniciar los servicios que existen en esta iteración. El cliente de escritorio JavaFX (`src/`) es un consumidor más de estos servicios: ver «Cliente de escritorio».
 
 ## Requisitos
 
@@ -20,6 +20,32 @@ Guía para iniciar los servicios que existen en esta iteración. El proyecto man
 | RabbitMQ | 5672 | Broker; UI de administración en 15672. |
 
 `docker-compose.yml` define contenedores para RabbitMQ y los cinco servicios Spring Boot (cada uno con su `Dockerfile` multi-etapa).
+
+## Cliente de escritorio (JavaFX)
+
+El cliente de `src/` no tiene base de datos propia para las preguntas: inicio de sesión, banco de preguntas, historial y revisión por pares se hacen por REST contra los servicios (SCRUM-68, ADR-009). Los servicios deben estar arriba antes de iniciar sesión; si alguno no responde, la ventana avisa con un mensaje y no se cae.
+
+```bash
+mvn javafx:run
+```
+
+Cada URL base se puede cambiar con una propiedad del sistema (por defecto, `localhost`):
+
+| Propiedad | Servicio | Por defecto |
+|---|---|---|
+| `-Dauth.url` | `auth-service` (login y registro) | `http://localhost:8081` |
+| `-Dbanco.url` | `banco-service` (preguntas, estados, estadísticas) | `http://localhost:8082` |
+| `-Drevision.url` | `revision-service` (revisión por pares) | `http://localhost:8083` |
+| `-Dauditoria.url` | `auditoria-service` (historial de estados) | `http://localhost:8084` |
+
+Por ejemplo: `mvn javafx:run -Dbanco.url=http://servidor:8082`.
+
+Límites actuales:
+
+- La pantalla *Revisión por pares* aparece solo para `REVISOR` y `ADMINISTRADOR`; las listas de simulacros, estadísticas individuales y reportes (`simulacro-service`) aún no tienen pantalla en el cliente.
+- El historial de estados lo sirve Auditoría a partir de eventos de RabbitMQ: es consistente a posteriori, así que un cambio recién hecho puede tardar un instante en aparecer.
+- Las llamadas HTTP se hacen en el hilo de JavaFX con un tiempo máximo de 5 s por petición; con un servicio caído la ventana se queda esperando ese tiempo antes de mostrar el aviso.
+- La verificación se hizo contra los servicios reales (sin broker) y con pruebas con servidores HTTP falsos; no se ha ejecutado contra RabbitMQ ni dentro de Docker Compose.
 
 ## Ejecución en contenedores (un solo comando)
 

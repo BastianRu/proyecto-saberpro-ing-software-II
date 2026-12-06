@@ -1,6 +1,6 @@
 # Proyecto Banco de Preguntas Pruebas Saber Pro
 
-> **Aviso de vigencia:** `src/` conserva la **primera iteración** (monolito JavaFX + SQLite).
+> **Aviso de vigencia:** `src/` es el cliente de escritorio JavaFX. Nació como la **primera iteración** (monolito con SQLite) y desde SCRUM-68 consume los servicios por REST.
 > La implementación de la segunda iteración se compone de `auth-service` (8081),
 > `banco-service` (8082), `revision-service` (8083), `auditoria-service` (8084) y
 > `simulacro-service` (8085, iteración 3).
@@ -12,9 +12,11 @@
 > Decisiones vigentes: [`docs/decisiones-iteracion-2.md`](docs/decisiones-iteracion-2.md).
 > **SAD vigente (Sprint 3):** [`entregables/sprint-3/SAD_Banco_Preguntas_Iteracion3.pdf`](entregables/sprint-3/SAD_Banco_Preguntas_Iteracion3.pdf). Su fuente está en `docs/sad/` y se regenera con `python3 scripts/generar-sad.py`. El SAD de la iteración 2 (cuatro servicios) se conserva en `entregables/historico/` y ya no describe la arquitectura vigente.
 
-La primera iteración es una aplicación de escritorio en Java (JavaFX + SQLite)
+La primera iteración fue una aplicación de escritorio en Java (JavaFX + SQLite)
 construida siguiendo los principios SOLID, con Inversión de Dependencias como
-eje central.
+eje central. Hoy el cliente conserva esa estructura (MVC + Observer, dependencias
+hacia interfaces) pero obtiene las preguntas, el historial y las revisiones de los
+servicios (ver «Iteración 2: microservicios» y `docs/EJECUCION.md`).
 
 ## Historia de usuario implementada
 
@@ -33,7 +35,7 @@ eje central.
 **Banco de preguntas: gestión del estado** (patrón Capas + micro patrón MVC + patrón Observer)
 
 Desde el menú principal, los roles `ADMINISTRADOR`, `AUTOR_PREGUNTAS` y `REVISOR`
-abren el *Banco de preguntas*: se selecciona una pregunta, se cargan sus datos
+abren el *Banco de preguntas* (servido por `banco-service`): se selecciona una pregunta, se cargan sus datos
 (Id, Nombre, Pregunta, Opciones, Respuesta correcta, Estado e historial de estados)
 y se cambia su estado dentro de las transiciones válidas de la máquina de estados
 (*Borrador*, *Pendiente de revisión*, *En revisión*, *Aprobada*, *Rechazada*,
@@ -44,15 +46,16 @@ estado y una gráfica en pastel con los porcentajes.
 
 | Rol MVC | Clase |
 |---|---|
-| Modelo (y sujeto observable) | `QuestionService` (extiende `Subject`, implementa `IQuestionService`) |
+| Modelo (y sujeto observable) | `RestQuestionService` (extiende `Subject`, implementa `IQuestionService`; habla con Banco y Auditoría) |
 | Vista | `QuestionManagementView`, `QuestionStatisticsView`, `QuestionChartView` |
 | Controlador | `QuestionController` |
 
 **HE 3: Validación estructural** (patrón Pipeline / Tuberías y Filtros)
 
-Un borrador de pregunta (`QuestionDraft`) atraviesa una tubería de filtros en
-orden; cada filtro valida una regla y, si falla, la tubería se detiene y lanza
-una `ValidationException` con los errores encontrados.
+Un borrador de pregunta atraviesa en `banco-service` una tubería de filtros en
+orden (ADR-004); cada filtro valida una regla y, si falla, el servicio responde
+422 con la lista de errores, que el cliente muestra en el editor
+(`ValidationException`).
 
 | Orden | Filtro | Requisito | Regla |
 |---|---|---|---|
@@ -63,18 +66,9 @@ una `ValidationException` con los errores encontrados.
 | 5 | `DistractorFormatFilter` | RF-13 | Opciones no vacías, de al menos 3 caracteres, con mayúscula inicial y sin repetirse. |
 | 6 | `CorrectAnswerFilter` | RF-11 | Una única respuesta correcta, con índice válido y no repetida entre las opciones. |
 
-```java
-QuestionPipeline pipeline = new QuestionPipeline();
-try {
-    pipeline.run(draft);              // borrador válido: lo devuelve
-} catch (ValidationException e) {
-    e.getErrors();                    // lista de mensajes "RF-xx: ..."
-}
-```
-
-`QuestionPipeline` también acepta una lista de filtros propia
-(`new QuestionPipeline(List<Filter>)`) para componer tuberías a la medida.
-Por ahora el pipeline es una capa independiente: no está conectado a la interfaz.
+El cliente ya no valida por su cuenta: envía el borrador y presenta lo que el
+servidor rechaza. La tubería (con un filtro adicional de campos obligatorios) y sus
+pruebas están en `banco-service`.
 
 ## Arquitectura
 
@@ -83,22 +77,19 @@ src/main/java/com/unicauca/lisw2t2g08/
 ├── main/      MainApp (punto de entrada y composición de dependencias)
 ├── ui/        LoginView, RegisterView, MainMenuView (JavaFX)
 │              QuestionController, QuestionManagementView, QuestionStatisticsView,
-│              QuestionChartView, QuestionBankWindows
+│              QuestionChartView, QuestionBankWindows, ReviewView
 ├── service/   IUserService, UserService y excepciones de negocio
-│              IQuestionService, QuestionService
-├── access/    IUserRepository, SQLiteUserRepository, DatabaseConnection, Argon2PasswordHasher
-│              IQuestionRepository, SQLiteQuestionRepository, QuestionSampleData
+│              IQuestionService, IReviewService, ValidationException, ServiceUnavailableException
+├── access/    RestAuthClient, RestQuestionService, RestReviewClient, RestJsonClient
+│              IUserRepository, SQLiteUserRepository, DatabaseConnection, Argon2PasswordHasher (heredados)
 ├── domain/    User, Role, UserStatus, PasswordPolicy, IPasswordHasher
 │              Question, QuestionDistractors, QuestionState, QuestionStatistics
-│              QuestionDraft (borrador que recorre el pipeline)
-├── pipeline/  Filter, QuestionPipeline, ValidationException (patrón Pipeline, HE 3)
-│              ContextFilter, DirectQuestionFilter, DistractorCountFilter,
-│              ForbiddenExpressionFilter, DistractorFormatFilter, CorrectAnswerFilter
+│              CurrentSession, Review, ReviewStatus, ReviewDecision, ReviewFormat, CriterionRating
 └── infra/     Observer, Subject (patrón Observer)
 ```
 
 Las capas superiores dependen de abstracciones (`IUserService`,
-`IUserRepository`, `IPasswordHasher`, `IQuestionService`, `IQuestionRepository`),
+`IUserRepository`, `IPasswordHasher`, `IQuestionService`, `IReviewService`),
 y las implementaciones concretas se inyectan en `MainApp`.
 
 ## Requisitos
@@ -115,9 +106,10 @@ mvn clean compile
 mvn javafx:run
 ```
 
-Se crea (o reutiliza) el archivo SQLite `taller2.db` en la raíz del proyecto
-(ignorado por git). La primera vez se precargan ocho preguntas de ejemplo en las
-tablas `questions` y `question_options`.
+Los servicios deben estar arriba (`docker compose up -d --build`, ver más abajo y
+`docs/EJECUCION.md`). Las preguntas ya no se guardan en una base local; las
+URL de los servicios se pueden cambiar con `-Dauth.url`, `-Dbanco.url`,
+`-Drevision.url` y `-Dauditoria.url`.
 
 ## Pruebas unitarias
 
@@ -125,24 +117,19 @@ tablas `questions` y `question_options`.
 mvn test
 ```
 
-Cubren `User`, `PasswordPolicy` y `UserService` (con repositorio y hasher
-falsos), y en el banco de preguntas: `Question`, `QuestionState`,
-`QuestionDistractors`, `QuestionStatistics`, `Subject`, `QuestionService` (con
-`FakeQuestionRepository` y notificación a los observadores), `QuestionController`
-(con un servicio falso) y `SQLiteQuestionRepository` (sobre SQLite en memoria,
-incluida la persistencia del historial de estados).
+Las del cliente (110) cubren `User`, `PasswordPolicy` y `UserService` (con
+repositorio y hasher falsos), el dominio del banco de preguntas (`Question`,
+`QuestionState`, `QuestionDistractors`, `QuestionStatistics`), `Subject`,
+`QuestionController` (con un servicio falso) y los adaptadores REST
+`RestQuestionService` y `RestReviewClient`, que se prueban contra un servidor
+HTTP falso del JDK (`FakeHttpService`): rutas, encabezado `Authorization`,
+traducción de errores (400, 401, 422, 403, 404, 409, 503) y notificación a los
+observadores tras crear, modificar o cambiar de estado. Las reglas de
+validación se prueban en `banco-service`.
 
-Para HE 3 hay una clase de prueba por filtro (`ContextFilterTest`,
-`DirectQuestionFilterTest`, `DistractorCountFilterTest`,
-`ForbiddenExpressionFilterTest`, `DistractorFormatFilterTest`,
-`CorrectAnswerFilterTest`) y `QuestionPipelineTest`, que valida la tubería de
-punta a punta.
-
-La mayoría de las pruebas usan dobles escritos a mano; además, Mockito genera
-dobles sobre las abstracciones en `QuestionServiceMockitoTest` (`IQuestionRepository`:
-interacciones, `ArgumentCaptor` de la auditoría y transición inválida) y en
-`QuestionControllerMockitoTest` (`IQuestionService`: delegación de listar, buscar,
-crear, modificar, consultar, cambiar estado, historial y estadísticas).
+`QuestionControllerMockitoTest` usa Mockito sobre `IQuestionService` (delegación
+de listar, buscar, crear, modificar, consultar, cambiar estado, historial y
+estadísticas).
 
 
 
@@ -161,7 +148,7 @@ y por eventos en RabbitMQ:
 
 ```bash
 docker compose up -d --build                 # RabbitMQ y los cinco servicios (8081-8085)
-mvn javafx:run                               # cliente de escritorio (login contra auth-service)
+mvn javafx:run                               # cliente de escritorio (auth, banco, revisión y auditoría por REST)
 ```
 
 Para ejecutar los servicios manualmente con Maven (levantando solo RabbitMQ en contenedor):

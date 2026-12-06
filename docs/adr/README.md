@@ -12,7 +12,7 @@ Fechas derivadas del historial Git: cambios de implementación de la arquitectur
 | [ADR-006](ADR-006-state-jerarquia.md) | State como jerarquía de clases | Aceptada | 2026-11-19 |
 | [ADR-007](ADR-007-pipeline-filtros.md) | Pipeline de filtros | Aceptada | 2026-11-19 |
 | [ADR-008](ADR-008-topologia-eventos-idempotencia.md) | Topología topic e idempotencia | Aceptada | 2026-11-19 |
-| [ADR-009](ADR-009-cliente-escritorio-pendiente.md) | Cliente de escritorio aún local | Aceptada (limitación documentada) | 2026-11-18 |
+| [ADR-009](ADR-009-cliente-escritorio-pendiente.md) | Cliente de escritorio: de banco local a consumidor de los servicios | Aceptada (parcial: Banco y Revisión) | 2026-12-06 |
 | [ADR-010](ADR-010-autorizacion-transiciones-por-rol.md) | Autorización de cambios de estado por rol con Strategy | Propuesta | 2026-11-27 |
 | [ADR-013](ADR-013-puertos-adaptadores-banco.md) | Puertos y adaptadores en los microservicios | Aceptada (implementada) | 2026-12-06 |
 | [ADR-014](ADR-014-simulacro-service-strategy-builder.md) | Servicio de simulacros con Strategy y Builder | Propuesta | 2026-12-06 |

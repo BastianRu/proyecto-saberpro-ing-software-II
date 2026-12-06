@@ -32,6 +32,6 @@ HU05.3 pide que el revisor diligencie un formato de evaluación para fundamentar
 
 ## Consecuencias
 
-- Cambia el contrato de `POST /revisiones/{id}/dictamen`: ahora requiere `evaluation`. El cliente de escritorio no usa este servicio (ADR-009), así que no se rompe ningún consumidor del repositorio.
+- Cambia el contrato de `POST /revisiones/{id}/dictamen`: ahora requiere `evaluation`. El único consumidor del repositorio es la pantalla de revisión del cliente de escritorio (ADR-009), que arma el formulario con `GET /revisiones/formato` y ya envía `evaluation`, así que no se rompe.
 - Si el equipo cambia el conjunto de criterios, los formatos ya guardados con el conjunto anterior no se podrán leer. Hay que decidirlo antes de usar el servicio con datos reales, o migrar los existentes.
 - La escala y los criterios quedan **por confirmar** con el equipo y el profesor (la historia lo deja abierto).

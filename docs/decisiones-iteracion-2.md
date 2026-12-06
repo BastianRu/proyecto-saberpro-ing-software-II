@@ -61,7 +61,7 @@ Sin token válido se responde 401; con token y sin rol, 403. La autorización de
 - **Consistencia de Revisión.** Revisión llama al Banco y luego persiste localmente. Si la persistencia local falla después de que el Banco aceptó la transición, la revisión queda desactualizada.
 - **SQLite.** El enunciado sugiere MariaDB o Postgres y exige justificar la elección. SQLite con una conexión compartida y métodos `synchronized` no permite varias instancias de un servicio sobre un mismo archivo, lo que limita RNF-17 y RNF-18. Requiere justificación escrita o migración.
 - **Eventos de las preguntas de ejemplo.** `banco.sample-data.enabled=true` inserta preguntas sin publicar eventos; una pregunta sembrada en `PENDIENTE_REVISION` no tiene revisión asociada.
-- **Cliente JavaFX.** Solo el inicio de sesión usa `auth-service`; el resto aún opera sobre el Banco local del monolito.
+- **Cliente JavaFX.** Resuelto en la iteración 3 (SCRUM-68, ADR-009): el cliente usa Auth, Banco, Revisión y Auditoría por REST. Quedan sin pantalla simulacros, estadísticas individuales y reportes.
 
 ## 7. Requisitos pendientes fuera de alcance
 

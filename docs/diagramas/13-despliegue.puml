@@ -33,6 +33,9 @@ u ..> rmq : AMQP 5672
 r ..> b : REST
 s ..> b : REST
 ui ..> a : REST (login)
+ui ..> b : REST
+ui ..> r : REST
+ui ..> u : REST
 note bottom
 Cada servicio se construye con su propio Dockerfile (Maven + JRE 17).
 AUTH_TOKEN_SECRET y RABBITMQ_PASSWORD se leen de .env;

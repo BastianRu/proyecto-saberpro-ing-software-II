@@ -10,7 +10,7 @@
 
 ## Pendientes del equipo
 
-1. **Interfaz de escritorio:** migrar las operaciones del Banco desde SQLite local al servicio Banco y evaluar integración de revisión. Actualmente solo el inicio de sesión llama a `auth-service` (`src/main/java/com/unicauca/lisw2t2g08/main/MainApp.java`).
+1. **Interfaz de escritorio:** el cliente ya usa Auth, Banco, Revisión y Auditoría por REST (ADR-009, SCRUM-68). Falta dar pantalla a simulacros, estadísticas individuales y reportes (`simulacro-service`), pasar las llamadas HTTP fuera del hilo de JavaFX, probar contra RabbitMQ y Docker Compose, y retirar las clases de usuario locales sin uso (`UserService`, `SQLiteUserRepository`, `DatabaseConnection`).
 2. **Entrega fiable de eventos:** el Banco guarda los eventos que el broker no acepta y los reenvía en orden (ADR-021). Queda una ventana estrecha de pérdida si el proceso cae entre guardar el cambio y guardar el evento (cerraría un outbox transaccional), y un evento que falle siempre bloquea los siguientes sin alerta. Los eventos de inicio de sesión de Auth (ADR-020) no tienen reenvío. Evaluar Outbox y recuperación/reconciliación.
 3. **Mensajes fallidos:** Revisión y Auditoría reintentan hasta 3 veces y luego descartan sin DLQ (`revision-service/src/main/resources/application.properties`, `auditoria-service/src/main/resources/application.properties`). Definir retención, alerta y recuperación de eventos fallidos.
 4. **Persistencia del broker:** Compose no define volumen para datos de RabbitMQ; una cola durable por sí sola no demuestra retención ante reinicio/pérdida del contenedor. Definir persistencia de despliegue y verificarla.

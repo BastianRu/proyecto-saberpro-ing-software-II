@@ -43,7 +43,7 @@ La primera iteración fue un monolito de escritorio (Java SE 17, JavaFX 21, SQLi
 ## 1.2 Fuera de alcance y límites conocidos
 
 - **Asignación automática de revisores (HU05 avanzada)** y una rúbrica cuantitativa con puntajes: no están implementadas.
-- **Cliente JavaFX:** solo el inicio de sesión llama a `auth-service`; la gestión de preguntas sigue contra el banco local heredado (ADR-009). Conectarlo a los servicios es el trabajo pendiente más grande (deuda DT1).
+- **Cliente JavaFX:** usa Auth, Banco, Revisión y Auditoría por REST (ADR-009); no tiene pantalla de simulacros, estadísticas individuales ni reportes, y sus llamadas HTTP bloquean el hilo de JavaFX hasta 5 s (deuda DT1).
 - **Varias copias de un servicio:** hoy cada servicio corre en una sola copia con su archivo SQLite. Hay un análisis y una propuesta (ADR-022), pendientes de decisión.
 - **Entorno de producción y CI:** no existen; el sistema se ejecuta en local con Docker Compose y las pruebas con Maven.
 - **Borrado físico de preguntas:** prohibido (RNF-16); las preguntas se archivan.
@@ -234,7 +234,7 @@ Matriz viva. Cambió respecto de la iteración 2: R1, R2 y R4 se atendieron en p
 
 | ID | Descripción | Origen | Impacto | Estado |
 |---|---|---|---|---|
-| DT1 | El cliente JavaFX solo llama a `auth-service` para iniciar sesión; el resto sigue contra el banco local. | Sprint 2 | Alto | **Pendiente (SCRUM-68).** |
+| DT1 | El cliente JavaFX no tiene pantalla para simulacros, estadísticas individuales ni reportes, y no se ha probado contra RabbitMQ ni Docker Compose. | Sprint 2 | Medio | **Parcial (SCRUM-68):** Banco, Revisión y Auditoría ya se usan por REST. |
 | DT2 | Las preguntas de ejemplo (`banco.sample-data`), cuando se activan (desactivadas por defecto), se precargan sin emitir eventos. | Sprint 2 | Bajo | Pendiente. |
 | DT3 | La cola de reenvío no es transaccional (no hay Transactional Outbox): el cambio y el evento pendiente se guardan en dos pasos. | Sprint 2 | Medio | **Reducida en el Sprint 3** (ADR-021); el cierre completo exige guardar ambos en una misma transacción. |
 | DT4 | No hay prueba de punta a punta automatizada: el script `scripts/e2e.sh` se retiró (commit `00822c3`). | Sprint 2 | Medio | Pendiente; ver también DT7. |
@@ -283,10 +283,10 @@ Matriz viva. Cambió respecto de la iteración 2: R1, R2 y R4 se atendieron en p
 
 | Iteración | Cambios con impacto arquitectónico | Secciones | Referencia |
 |---|---|---|---|
-| Iteración 1 | Cliente JavaFX, persistencia local SQLite y patrones MVC, Observer, Pipeline y State. | §1, §6 | `README.md` (cliente legado) |
+| Iteración 1 | Cliente JavaFX, persistencia local SQLite y patrones MVC, Observer, Pipeline y State. | §1, §6 | `README.md` (cliente); ADR-009 |
 | Iteración 2 | Servicios auth, banco, revisión y auditoría; mensajería RabbitMQ; validación embebida; ciclo de vida con State. | §3 a §9 | `docs/decisiones-iteracion-2.md`; ADR-001 a ADR-010 |
 | Iteración 3 | Servicio de simulacros (HU06, HU07); formato de evaluación (HU05.3); auditoría de accesos; puertos y adaptadores; secretos; reenvío de eventos; análisis de almacenamiento. | Todas | ADR-013 a ADR-022; `docs/patrones.md` |
-| Siguiente | Cliente JavaFX conectado a los servicios (SCRUM-68); decisión de almacenamiento (ADR-022); outbox transaccional. | §4, §6, §9 | `docs/PENDIENTES.md` |
+| Siguiente | Pantallas del cliente para simulacros y reportes; decisión de almacenamiento (ADR-022); outbox transaccional. | §4, §6, §9 | `docs/PENDIENTES.md` |
 
 # Anexo C. Herramientas
 

@@ -54,7 +54,7 @@ El proyecto está concebido en fases o iteraciones académicas estructuradas:
   2. **`banco-service` (Puerto 8082):** preguntas, validación estructural embebida (pipeline de 7 filtros), ciclo de vida con patrón State, consulta multicriterio, matriz de roles y publicación de eventos `QuestionCreated` y `QuestionStateChanged`. Base de datos `banco.db`.
   3. **`revision-service` (Puerto 8083):** consume `QuestionStateChanged`, crea revisiones y, cuando un revisor emite su dictamen, llama por REST al Banco para ejecutar la transición. Base de datos `revision.db`.
   4. **`auditoria-service` (Puerto 8084):** consume los eventos del Banco de forma idempotente y expone el historial. Base de datos `auditoria.db`.
-  5. **Cliente de Escritorio (`src/`):** aplicación JavaFX adaptada para el login contra `auth-service` mediante `RestAuthClient` y sesiones con token Bearer (`Session`). El resto del cliente aún usa el Banco local.
+  5. **Cliente de Escritorio (`src/`):** aplicación JavaFX que consume los servicios por REST con el token Bearer del usuario: login (`RestAuthClient`), banco de preguntas y estadísticas (`RestQuestionService`), historial de estados (Auditoría) y revisión por pares (`RestReviewClient`, solo `REVISOR` y `ADMINISTRADOR`). Ya no tiene base de datos de preguntas propia (ADR-009).
 
 ---
 
@@ -153,9 +153,9 @@ classDiagram
         +changeState(String, QuestionState, String) boolean
         +getStatistics() QuestionStatistics
     }
-    class QuestionService {
-        -IQuestionRepository repository
-        -QuestionPipeline pipeline
+    class RestQuestionService {
+        -RestJsonClient http
+        -CurrentSession session
     }
     class QuestionController {
         -IQuestionService service
@@ -167,8 +167,8 @@ classDiagram
         +update(Object)
     }
 
-    Subject <|-- QuestionService
-    IQuestionService <|.. QuestionService
+    Subject <|-- RestQuestionService
+    IQuestionService <|.. RestQuestionService
     Observer <|.. QuestionManagementView
     Observer <|.. QuestionChartView
     QuestionController --> IQuestionService
@@ -176,16 +176,17 @@ classDiagram
 ```
 
 1. **Inversión de Dependencias (DIP - SOLID):**
-   - Las capas superiores no dependen de clases concretas de infraestructura, sino de contratos abstractos (`IUserService`, `IUserRepository`, `IQuestionService`, `IQuestionRepository`, `IAuthClient`, `IPasswordHasher`).
-   - Facilita el cambio de persistencia (ej. de SQLite a PostgreSQL) o de transporte (ej. llamadas en memoria a clientes HTTP REST).
+   - Las capas superiores no dependen de clases concretas de infraestructura, sino de contratos abstractos (`IUserService`, `IUserRepository`, `IQuestionService`, `IReviewService`, `IAuthClient`, `IPasswordHasher`).
+   - Facilita el cambio de transporte: `IQuestionService` pasó de una implementación con SQLite local a `RestQuestionService` (HTTP REST) sin tocar controlador ni vistas (ADR-009).
 2. **Micro-patrón MVC (Model-View-Controller):**
-   - **Modelo:** `QuestionService` (gestiona la lógica de negocio y las reglas del dominio).
+   - **Modelo:** `RestQuestionService` (cliente de `banco-service` y `auditoria-service`; las reglas del dominio las aplica el servidor).
    - **Controlador:** `QuestionController` (media entre los eventos de la vista y las operaciones del servicio).
    - **Vistas:** `QuestionManagementView`, `QuestionEditorView`, `QuestionStatisticsView`, `QuestionChartView`.
 3. **Patrón Observer (Sujeto - Observador):**
-   - `QuestionService` hereda de `Subject`.
-   - Cuando se modifica una pregunta o cambia de estado, el servicio calcula las nuevas estadísticas (`QuestionStatistics`) y notifica automáticamente a todas las vistas observadoras registradas sin acoplarse a JavaFX.
+   - `RestQuestionService` hereda de `Subject`.
+   - Cuando se crea o modifica una pregunta o cambia de estado, el servicio consulta las nuevas estadísticas (`QuestionStatistics`) al Banco y notifica automáticamente a todas las vistas observadoras registradas sin acoplarse a JavaFX.
 4. **Patrón Pipeline (Tuberías y Filtros):**
+   - Vive en `banco-service` (ADR-004); el cliente ya no lo tiene y muestra los errores 422 del servidor.
    - `QuestionPipeline` encadena instancias que implementan la interfaz `Filter`.
    - Permite componer, alterar el orden o agregar nuevas validaciones fácilmente respetando el principio Abierto/Cerrado (OCP).
 5. **Patrón State (Máquina de Estados):**
@@ -343,16 +344,15 @@ proyecto-saberpro-ing-software-II/
 │   ├── sad/                            # Fuente del SAD vigente (se genera con scripts/generar-sad.py)
 │   └── MiniQAW_...xlsx                 # Atributos de calidad y escenarios QAW
 │
-├── src/                                # Monolito Inicial y Cliente Desktop JavaFX
+├── src/                                # Cliente de escritorio JavaFX (consume los servicios por REST)
 │   ├── main/java/com/unicauca/lisw2t2g08/
-│   │   ├── access/                     # SQLiteQuestionRepository, SQLiteUserRepository, RestAuthClient
-│   │   ├── domain/                     # User, Question, Session, PasswordPolicy, QuestionState
+│   │   ├── access/                     # RestAuthClient, RestQuestionService, RestReviewClient, RestJsonClient (más SQLiteUserRepository heredado)
+│   │   ├── domain/                     # User, Question, Session, CurrentSession, Review, QuestionState
 │   │   ├── infra/                      # Subject, Observer (Patrón Observer)
 │   │   ├── main/                       # MainApp (ensamblador e inyector de dependencias)
-│   │   ├── pipeline/                   # Pipeline y filtros (monolito)
-│   │   ├── service/                    # QuestionService, UserService, interfaces
+│   │   ├── service/                    # IQuestionService, IReviewService, UserService, excepciones
 │   │   └── ui/                         # Vistas JavaFX y QuestionController (MVC)
-│   └── test/java/                      # 152 pruebas automatizadas del monolito
+│   └── test/java/                      # 110 pruebas del cliente (servidores HTTP falsos)
 │
 ├── pom.xml                             # Configuración Maven principal del cliente/monolito
 └── README.md                           # Guía general de ejecución y resumen del proyecto
@@ -367,8 +367,8 @@ proyecto-saberpro-ing-software-II/
 * **Apache Maven:** Versión 3.8 o superior.
 * **RabbitMQ** (para mensajería en `banco-service`): Corriendo en `localhost:5672`.
 
-### 1. Ejecutar el Monolito / Cliente Gráfico (JavaFX)
-Desde la raíz del repositorio:
+### 1. Ejecutar el Cliente Gráfico (JavaFX)
+Requiere los servicios arriba (ver `docs/EJECUCION.md`, «Cliente de escritorio»). Desde la raíz del repositorio:
 ```bash
 mvn clean compile
 mvn javafx:run
