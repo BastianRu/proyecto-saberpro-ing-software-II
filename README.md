@@ -173,22 +173,37 @@ cd auth-service && mvn spring-boot:run       # y lo mismo en banco-, revision- y
 
 ## Variables de entorno (secretos y broker)
 
-Los cuatro servicios leen estos valores de variables de entorno. Si no se definen,
-usan el valor de desarrollo de la tabla, así que el comportamiento local no cambia.
+**Los secretos no están en el repositorio.** Los servicios los leen de variables de entorno y
+**no tienen valor por defecto**: sin `AUTH_TOKEN_SECRET` el servicio no arranca, y `docker compose`
+se detiene con un mensaje si falta alguno. Así ningún secreto queda escrito en un archivo versionado
+y nadie puede falsificar tokens con un valor que se lea en GitHub.
 
-| Variable | Uso | Valor por defecto de desarrollo |
-|---|---|---|
-| `AUTH_TOKEN_SECRET` | Firma (auth) y verificación (banco, revisión, auditoría) del token. | `dev-secret-cambiar-en-produccion-0123456789` |
-| `RABBITMQ_HOST` | Host del broker AMQP. | `localhost` |
-| `RABBITMQ_PORT` | Puerto AMQP. | `5672` |
-| `RABBITMQ_USERNAME` | Usuario del broker. | `guest` |
-| `RABBITMQ_PASSWORD` | Contraseña del broker. | `guest` |
+| Variable | Uso | Obligatoria | Por defecto |
+|---|---|---|---|
+| `AUTH_TOKEN_SECRET` | Firma (auth) y verificación (banco, revisión, auditoría, simulacros) del token. Mínimo 16 caracteres. | Sí | — |
+| `RABBITMQ_PASSWORD` | Contraseña del broker. | Sí (banco, revisión, auditoría y el contenedor del broker) | — |
+| `RABBITMQ_USERNAME` | Usuario del broker. `guest` es el de fábrica de RabbitMQ y no es secreto. | No | `guest` |
+| `RABBITMQ_HOST` | Host del broker AMQP. | No | `localhost` |
+| `RABBITMQ_PORT` | Puerto AMQP. | No | `5672` |
 
-> Los cuatro servicios deben usar el **mismo** `AUTH_TOKEN_SECRET`; si no coincide,
-> los tokens emitidos por `auth-service` se rechazan con 401. Fuera de desarrollo usa
-> un secreto distinto y robusto (mínimo 16 caracteres) y credenciales de RabbitMQ
-> propias. `docker-compose.yml` pasa `RABBITMQ_USERNAME` y `RABBITMQ_PASSWORD` al
-> broker con los mismos valores por defecto.
+**Con Docker Compose:** copie `.env.example` a `.env` (Git lo ignora), complete los dos valores y ejecute `docker compose up -d --build`; Compose lee `.env` solo.
+
+```bash
+cp .env.example .env
+# edite .env: AUTH_TOKEN_SECRET (p. ej. el resultado de `openssl rand -hex 32`) y RABBITMQ_PASSWORD
+```
+
+**Con Maven (sin Docker):** exporte las mismas variables en la terminal donde ejecuta cada servicio.
+
+```bash
+export AUTH_TOKEN_SECRET=$(openssl rand -hex 32)   # el MISMO valor en todas las terminales
+export RABBITMQ_PASSWORD=...                       # el mismo que usó para levantar el broker
+cd auth-service && mvn spring-boot:run
+```
+
+> Todos los servicios deben usar el **mismo** `AUTH_TOKEN_SECRET`; si no coincide, los tokens emitidos
+> por `auth-service` se rechazan con 401. Las pruebas (`mvn test`) definen su propio secreto y no
+> necesitan nada. Para comprobar que no se versionó ningún secreto: `scripts/verificar-secretos.sh`.
 
 Cada servicio tiene su `README.md`. La colección `postman/saberpro-microservicios.postman_collection.json` recorre el flujo completo.
 El detalle del diseño está en `CONTEXTO_PROYECTO.md`; las decisiones, contratos y limitaciones, en `docs/decisiones-iteracion-2.md`.

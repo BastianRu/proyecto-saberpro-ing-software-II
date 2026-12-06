@@ -15,3 +15,8 @@ target/
 # Archivos del sistema operativo
 .DS_Store
 Thumbs.db
+
+# Secretos locales: se copian de .env.example y nunca se versionan
+.env
+.env.*
+!.env.example

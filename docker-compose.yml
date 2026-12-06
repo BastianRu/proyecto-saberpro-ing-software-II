@@ -1,12 +1,12 @@
 # Sistema completo en contenedores: RabbitMQ y los cinco microservicios Spring Boot.
 # Levantar todo:  docker compose up -d --build
-# Panel RabbitMQ: http://localhost:15672 (guest / guest por defecto)
+# Panel RabbitMQ: http://localhost:15672 (usuario y contraseña de RABBITMQ_USERNAME y RABBITMQ_PASSWORD en .env)
 services:
   rabbitmq:
     image: rabbitmq:3.13-management
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-guest}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Defina RABBITMQ_PASSWORD en .env (ver .env.example)}
     ports:
       - "5672:5672"
       - "15672:15672"
@@ -23,7 +23,7 @@ services:
       context: ./auth-service
     environment:
       AUTH_DB_URL: jdbc:sqlite:/app/data/auth.db
-      AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:-dev-secret-cambiar-en-produccion-0123456789}
+      AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:?Defina AUTH_TOKEN_SECRET en .env (ver .env.example)}
     ports:
       - "8081:8081"
     volumes:
@@ -35,11 +35,11 @@ services:
     environment:
       BANCO_DB_URL: jdbc:sqlite:/app/data/banco.db
       BANCO_SAMPLE_DATA_ENABLED: ${BANCO_SAMPLE_DATA_ENABLED:-false}
-      AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:-dev-secret-cambiar-en-produccion-0123456789}
+      AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:?Defina AUTH_TOKEN_SECRET en .env (ver .env.example)}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Defina RABBITMQ_PASSWORD en .env (ver .env.example)}
     ports:
       - "8082:8082"
     volumes:
@@ -54,11 +54,11 @@ services:
     environment:
       REVISION_DB_URL: jdbc:sqlite:/app/data/revision.db
       REVISION_BANCO_URL: http://banco-service:8082
-      AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:-dev-secret-cambiar-en-produccion-0123456789}
+      AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:?Defina AUTH_TOKEN_SECRET en .env (ver .env.example)}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Defina RABBITMQ_PASSWORD en .env (ver .env.example)}
     ports:
       - "8083:8083"
     volumes:
@@ -74,11 +74,11 @@ services:
       context: ./auditoria-service
     environment:
       AUDITORIA_DB_URL: jdbc:sqlite:/app/data/auditoria.db
-      AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:-dev-secret-cambiar-en-produccion-0123456789}
+      AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:?Defina AUTH_TOKEN_SECRET en .env (ver .env.example)}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Defina RABBITMQ_PASSWORD en .env (ver .env.example)}
     ports:
       - "8084:8084"
     volumes:
@@ -93,7 +93,7 @@ services:
     environment:
       SIMULACRO_DB_URL: jdbc:sqlite:/app/data/simulacro.db
       SIMULACRO_BANCO_URL: http://banco-service:8082
-      AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:-dev-secret-cambiar-en-produccion-0123456789}
+      AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:?Defina AUTH_TOKEN_SECRET en .env (ver .env.example)}
     ports:
       - "8085:8085"
     volumes:
