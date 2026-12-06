@@ -16,7 +16,7 @@ Guía para iniciar los servicios que existen en esta iteración. El proyecto man
 | `banco-service` | 8082 | `banco.db`; preguntas, validación embebida y estados. |
 | `revision-service` | 8083 | `revision.db`; revisión por pares y llamada REST al Banco. |
 | `auditoria-service` | 8084 | `auditoria.db`; historial consumido de eventos. |
-| `simulacro-service` | 8085 | `simulacro.db`; generación de simulacros con preguntas publicadas (llama por REST al Banco). |
+| `simulacro-service` | 8085 | `simulacro.db`; generación, resolución y calificación de simulacros (llama por REST al Banco). |
 | RabbitMQ | 5672 | Broker; UI de administración en 15672. |
 
 `docker-compose.yml` define contenedores para RabbitMQ y los cinco servicios Spring Boot (cada uno con su `Dockerfile` multi-etapa).

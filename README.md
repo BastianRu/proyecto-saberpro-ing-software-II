@@ -157,7 +157,7 @@ y por eventos en RabbitMQ:
 | `banco-service` | 8082 | Preguntas, validación estructural embebida, ciclo de vida (patrón State), roles |
 | `revision-service` | 8083 | Revisión por pares; ejecuta aprobar/rechazar en el Banco |
 | `auditoria-service` | 8084 | Historial de preguntas a partir de los eventos del Banco |
-| `simulacro-service` | 8085 | Simulacros: genera un simulacro con preguntas publicadas elegidas al azar (patrones Strategy y Builder) |
+| `simulacro-service` | 8085 | Simulacros: genera, resuelve y califica simulacros con preguntas publicadas (patrones Strategy y Builder) |
 
 ```bash
 docker compose up -d --build                 # RabbitMQ y los cinco servicios (8081-8085)

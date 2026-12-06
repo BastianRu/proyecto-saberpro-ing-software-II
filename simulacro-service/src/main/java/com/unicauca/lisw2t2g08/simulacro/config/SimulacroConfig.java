@@ -38,7 +38,9 @@ public class SimulacroConfig {
                     "topic TEXT," +
                     "difficulty TEXT," +
                     "time_limit_seconds INTEGER NOT NULL," +
-                    "created_at TEXT NOT NULL" +
+                    "created_at TEXT NOT NULL," +
+                    "status TEXT NOT NULL," +
+                    "submitted_at TEXT" +
                     ");");
             st.execute("CREATE INDEX IF NOT EXISTS idx_simulacros_student ON simulacros(student_login, created_at);");
             // Copia de cada pregunta (snapshot): el simulacro conserva su clave aunque el Banco cambie
@@ -54,6 +56,7 @@ public class SimulacroConfig {
                     "competence TEXT NOT NULL," +
                     "topic TEXT NOT NULL," +
                     "difficulty TEXT," +
+                    "selected_index INTEGER," +
                     "PRIMARY KEY (simulacro_id, position)" +
                     ");");
         }

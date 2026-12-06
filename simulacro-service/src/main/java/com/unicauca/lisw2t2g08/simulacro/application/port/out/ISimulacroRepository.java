@@ -12,4 +12,7 @@ public interface ISimulacroRepository {
 
     /** @return el simulacro con ese id, si existe. */
     Optional<Simulacro> findById(String id);
+
+    /** Guarda el estado actual de un simulacro ya existente (respuestas, estado y calificación) de forma atómica. */
+    void update(Simulacro simulacro);
 }

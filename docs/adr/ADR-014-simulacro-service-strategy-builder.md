@@ -11,7 +11,7 @@ La iteración 3 agrega la generación de simulacros (HU06.1): el estudiante pide
 
 Crear `simulacro-service` (puerto 8085, base propia `simulacro.db`) con la estructura de puertos y adaptadores del ADR-013:
 
-- **Dominio:** `Simulacro` (agregado inmutable y siempre válido), `ExamQuestion` (copia de la pregunta), `SimulacroFilter`, los criterios de selección y `SimulacroBuilder`.
+- **Dominio:** `Simulacro` (agregado siempre válido; su estado de resolución se decide en el ADR-015), `ExamQuestion` (copia de la pregunta), `SimulacroFilter`, los criterios de selección y `SimulacroBuilder`.
 - **Aplicación:** `SimulacroService` implementa el puerto de entrada `ISimulacroService` y usa los puertos de salida `IQuestionBankClient` e `ISimulacroRepository`.
 - **Adaptadores:** REST y filtro de token (entrada); cliente HTTP del Banco y SQLite (salida).
 
@@ -19,7 +19,7 @@ Crear `simulacro-service` (puerto 8085, base propia `simulacro.db`) con la estru
 
 **Builder (GoF).** `SimulacroBuilder` reúne estudiante, filtros, cantidad, tiempo máximo y fecha, y solo entrega el `Simulacro` si está completo y es válido. `ensureComplete()` permite validar antes de llamar al Banco.
 
-**Datos.** El simulacro guarda una copia de cada pregunta, con su opción correcta, para que su calificación posterior no dependa de cambios en el Banco. La respuesta al estudiante no incluye la opción correcta ni la justificación.
+**Datos.** El simulacro guarda una copia de cada pregunta, con su opción correcta, para que su calificación posterior no dependa de cambios en el Banco. Mientras el simulacro está en curso, la respuesta al estudiante no incluye la opción correcta ni la justificación.
 
 **Regla de dependencia.** `HexagonalDependencyRuleTest` falla si el dominio o la aplicación importan Spring, JDBC, Jackson, HTTP o un adaptador; resuelve la prueba de arquitectura que el ADR-013 dejó pendiente, para este servicio.
 
@@ -31,4 +31,4 @@ Crear `simulacro-service` (puerto 8085, base propia `simulacro.db`) con la estru
 
 ## Consecuencias
 
-El Banco se consulta por REST de forma síncrona: si no responde, no se pueden generar simulacros (503). Se agrega un quinto servicio y su contenedor. El verificador de tokens se copia por cuarta vez, igual que en los otros servicios; compartirlo queda como mejora. El tiempo máximo (`simulacro.time-limit-minutes`, 60 por defecto) es un valor provisional hasta que el equipo confirme la duración (HU06.2). Los dos criterios marcados «confirmar» en HU06.1 (el estudiante elige la cantidad y las preguntas no se repiten) se aplican como propuesta. Resolver el simulacro, calificarlo y consultar el historial (HU06.2 y HU06.3) quedan para las siguientes historias.
+El Banco se consulta por REST de forma síncrona: si no responde, no se pueden generar simulacros (503). Se agrega un quinto servicio y su contenedor. El verificador de tokens se copia por cuarta vez, igual que en los otros servicios; compartirlo queda como mejora. El tiempo máximo (`simulacro.time-limit-minutes`, 60 por defecto) es un valor provisional hasta que el equipo confirme la duración (HU06.2). Los dos criterios marcados «confirmar» en HU06.1 (el estudiante elige la cantidad y las preguntas no se repiten) se aplican como propuesta. Resolver y calificar el simulacro (HU06.2) se decide en el ADR-015; consultar el historial (HU06.3) queda para otra historia.

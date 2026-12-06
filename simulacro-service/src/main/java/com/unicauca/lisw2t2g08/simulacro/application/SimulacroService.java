@@ -6,21 +6,34 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 
+import com.unicauca.lisw2t2g08.simulacro.application.port.in.AnswerQuestionCommand;
 import com.unicauca.lisw2t2g08.simulacro.application.port.in.GenerateSimulacroCommand;
 import com.unicauca.lisw2t2g08.simulacro.application.port.in.ISimulacroService;
 import com.unicauca.lisw2t2g08.simulacro.application.port.out.IQuestionBankClient;
 import com.unicauca.lisw2t2g08.simulacro.application.port.out.ISimulacroRepository;
+import com.unicauca.lisw2t2g08.simulacro.application.security.AuthenticatedUser;
 import com.unicauca.lisw2t2g08.simulacro.domain.DifficultyLevel;
 import com.unicauca.lisw2t2g08.simulacro.domain.ExamQuestion;
 import com.unicauca.lisw2t2g08.simulacro.domain.ForbiddenOperationException;
 import com.unicauca.lisw2t2g08.simulacro.domain.Simulacro;
 import com.unicauca.lisw2t2g08.simulacro.domain.SimulacroBuilder;
 import com.unicauca.lisw2t2g08.simulacro.domain.SimulacroFilter;
+import com.unicauca.lisw2t2g08.simulacro.domain.SimulacroNotFoundException;
 
 /**
  * Casos de uso de Simulacros. Orquesta: comprueba el rol, valida la solicitud, pide al Banco las
- * preguntas publicadas, arma el simulacro con {@link SimulacroBuilder} y lo guarda. Las reglas de
- * selección viven en el dominio; aquí solo se coordina.
+ * preguntas publicadas, arma el simulacro con {@link SimulacroBuilder} y lo guarda; y permite
+ * resolverlo (responder, enviar, consultar). Las reglas de selección y de calificación viven en el
+ * dominio; aquí solo se coordina.
+ *
+ * <p><b>Calificación por vencimiento.</b> No hay un proceso en segundo plano: cada vez que se
+ * carga un simulacro se comprueba si su tiempo se agotó y, de ser así, se califica y se guarda
+ * antes de continuar. Como queda con la hora del vencimiento, el resultado es el mismo sin
+ * importar cuándo se consulte.
+ *
+ * <p><b>Concurrencia.</b> Las operaciones que leen y luego modifican un simulacro son
+ * {@code synchronized}: el servicio corre en una sola instancia con una conexión SQLite compartida
+ * (ADR-002), así que esto basta para que dos envíos simultáneos no califiquen dos veces.
  */
 public class SimulacroService implements ISimulacroService {
 
@@ -46,10 +59,7 @@ public class SimulacroService implements ISimulacroService {
 
     @Override
     public Simulacro generate(GenerateSimulacroCommand command) {
-        if (!STUDENT_ROLE.equals(command.user().role())) {
-            throw new ForbiddenOperationException(
-                    "Solo un estudiante puede generar simulacros; el rol " + command.user().role() + " no puede");
-        }
+        requireStudent(command.user());
         SimulacroFilter filter = new SimulacroFilter(command.competence(), command.topic(),
                 parseDifficulty(command.difficulty()));
 
@@ -66,6 +76,48 @@ public class SimulacroService implements ISimulacroService {
         Simulacro simulacro = builder.build(published);
         repository.save(simulacro);
         return simulacro;
+    }
+
+    @Override
+    public synchronized Simulacro get(AuthenticatedUser user, String simulacroId) {
+        return loadOwned(user, simulacroId);
+    }
+
+    @Override
+    public synchronized Simulacro answer(AnswerQuestionCommand command) {
+        Simulacro simulacro = loadOwned(command.user(), command.simulacroId());
+        simulacro.answer(command.questionId(), command.option(), clock.instant());
+        repository.update(simulacro);
+        return simulacro;
+    }
+
+    @Override
+    public synchronized Simulacro submit(AuthenticatedUser user, String simulacroId) {
+        Simulacro simulacro = loadOwned(user, simulacroId);
+        simulacro.submit(clock.instant());
+        repository.update(simulacro);
+        return simulacro;
+    }
+
+    // Orden de comprobaciones: rol (403), existencia (404), dueño (403); luego el vencimiento
+    private Simulacro loadOwned(AuthenticatedUser user, String simulacroId) {
+        requireStudent(user);
+        Simulacro simulacro = repository.findById(simulacroId)
+                .orElseThrow(() -> new SimulacroNotFoundException(simulacroId));
+        if (!simulacro.studentLogin().equals(user.login())) {
+            throw new ForbiddenOperationException("Este simulacro pertenece a otro estudiante");
+        }
+        if (simulacro.closeIfExpired(clock.instant())) {
+            repository.update(simulacro);
+        }
+        return simulacro;
+    }
+
+    private static void requireStudent(AuthenticatedUser user) {
+        if (!STUDENT_ROLE.equals(user.role())) {
+            throw new ForbiddenOperationException(
+                    "Solo un estudiante puede usar los simulacros; el rol " + user.role() + " no puede");
+        }
     }
 
     private static DifficultyLevel parseDifficulty(String text) {

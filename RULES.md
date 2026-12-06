@@ -99,10 +99,25 @@ La política se implementa con el patrón Strategy en `banco-service/.../securit
 | S-04 | La cantidad es obligatoria y mayor que cero; la dificultad válida es `BAJA`, `MEDIA` o `ALTA`. Una solicitud inválida responde 400 antes de llamar al Banco. | `domain/SimulacroBuilder.java` (`ensureComplete`), `application/SimulacroService.java` |
 | S-05 | Las preguntas se eligen al azar y ninguna se repite dentro del mismo simulacro. | `domain/SimulacroBuilder.java` (`build`), `domain/Simulacro.java` |
 | S-06 | Si las preguntas publicadas que cumplen los filtros son menos que la cantidad pedida, responde 422 con `requested` y `available` y no se guarda nada. | `domain/InsufficientQuestionsException.java`, `adapter/in/rest/ApiExceptionHandler.java` |
-| S-07 | El simulacro guarda una copia de cada pregunta con su opción correcta; la respuesta al estudiante no incluye `correctIndex` ni la justificación. | `adapter/out/persistence/SQLiteSimulacroRepository.java`, `adapter/in/rest/SimulacroController.java` |
+| S-07 | El simulacro guarda una copia de cada pregunta con su opción correcta; mientras está en curso, la respuesta al estudiante no incluye la opción correcta ni la justificación. | `adapter/out/persistence/SQLiteSimulacroRepository.java`, `adapter/in/rest/SimulacroController.java` |
 | S-08 | El tiempo máximo es el de `simulacro.time-limit-minutes` (60 por defecto); es un valor provisional por confirmar. | `config/SimulacroConfig.java`, `application.properties` |
 
-Endpoint: `POST /simulacros` con `{"competence","topic","difficulty","quantity"}` (los tres filtros son opcionales). Respuestas: `201`, `400`, `401`, `403`, `422`, `503` (Banco sin respuesta).
+| S-09 | El tiempo máximo corre desde la generación: vence en `createdAt + timeLimit`. La respuesta incluye `deadline` y `remainingSeconds`. | `domain/Simulacro.java` (`deadline`, `remaining`) |
+| S-10 | Solo se responde y se envía mientras el simulacro está `EN_CURSO` y antes del vencimiento; si no, responde 409 y no cambia nada. | `domain/Simulacro.java` (`ensureOpen`) |
+| S-11 | Una pregunta tiene una sola respuesta: responder de nuevo la reemplaza. La opción debe existir y la pregunta ser del simulacro (400 si no). | `domain/Simulacro.java` (`answer`) |
+| S-12 | Al enviar se califica: una pregunta sin responder cuenta como incorrecta. El puntaje son las acertadas sobre el total, con porcentaje a un decimal. | `domain/Simulacro.java` (`submit`, `score`), `domain/Score.java` |
+| S-13 | Si se agota el tiempo sin enviar, se califica automáticamente con lo respondido, con la hora del vencimiento; ocurre al primer acceso posterior y queda guardado. | `domain/Simulacro.java` (`closeIfExpired`), `application/SimulacroService.java` |
+| S-14 | Un simulacro calificado no se puede modificar ni enviar de nuevo (409). Una vez calificado, la respuesta muestra el puntaje y, por pregunta, la opción marcada, si acertó y la correcta. | `domain/Simulacro.java`, `adapter/in/rest/SimulacroController.java` |
+| S-15 | Solo el estudiante dueño consulta, responde y envía su simulacro: otro rol o estudiante recibe 403 sin cambios; uno inexistente, 404. | `application/SimulacroService.java` (`loadOwned`) |
+
+Endpoints (todos con `Authorization: Bearer <token>`):
+
+| Método | Ruta | Respuestas |
+|---|---|---|
+| `POST` | `/simulacros` — `{"competence","topic","difficulty","quantity"}` (los tres filtros son opcionales) | `201`, `400`, `401`, `403`, `422`, `503` (Banco sin respuesta) |
+| `GET` | `/simulacros/{id}` | `200`, `401`, `403`, `404` |
+| `PUT` | `/simulacros/{id}/respuestas/{preguntaId}` — `{"option": n}` (n desde 0) | `200`, `400`, `401`, `403`, `404`, `409` |
+| `POST` | `/simulacros/{id}/enviar` | `200`, `401`, `403`, `404`, `409` |
 
 ## Eventos y persistencia
 
@@ -124,7 +139,7 @@ Endpoint: `POST /simulacros` con `{"competence","topic","difficulty","quantity"}
 | Banco | Validación fallida / token ausente o incorrecto / rol insuficiente / pregunta inexistente | 422 / 401 / 403 / 404 |
 | Revisión | Token no autorizado / operación no permitida / conflicto de estado / Banco no disponible | 401 / 403 / 409 / 503 |
 | Auditoría | Consulta válida / token inválido | 200 / 401 |
-| Simulacros | Generado / solicitud inválida / token inválido / rol no permitido / no hay suficientes preguntas / Banco sin respuesta | 201 / 400 / 401 / 403 / 422 / 503 |
+| Simulacros | Generado o consultado / solicitud inválida / token inválido / rol o dueño no permitido / simulacro inexistente / calificado o tiempo agotado / no hay suficientes preguntas / Banco sin respuesta | 201 o 200 / 400 / 401 / 403 / 404 / 409 / 422 / 503 |
 
 Fuentes de traducción HTTP: `*/api/ApiExceptionHandler.java` y `*Controller.java`. Los códigos pueden variar según endpoint; consultar contrato de cada servicio antes de depender de ellos.
 
@@ -137,4 +152,4 @@ Fuentes de traducción HTTP: `*/api/ApiExceptionHandler.java` y `*Controller.jav
 5. Gestión y rotación del secreto fuera de un entorno de desarrollo.
 6. Reglas académicas adicionales de calidad pedagógica no comprobables en los filtros actuales.
 7. Validar con el profesor cuáles patrones de diseño cuentan como «los vistos».
-8. Duración del simulacro y si hay un máximo de preguntas por simulacro (HU06.1 y HU06.2 las marcan «confirmar»).
+8. Duración del simulacro, si hay un máximo de preguntas por simulacro y que las preguntas sin responder cuenten como incorrectas (HU06.1 y HU06.2 las marcan «confirmar»); el reloj corre desde la generación (ADR-015).

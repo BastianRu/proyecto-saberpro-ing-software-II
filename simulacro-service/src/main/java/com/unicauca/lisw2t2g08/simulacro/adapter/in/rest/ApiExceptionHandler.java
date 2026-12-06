@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import com.unicauca.lisw2t2g08.simulacro.application.QuestionBankUnavailableException;
 import com.unicauca.lisw2t2g08.simulacro.domain.ForbiddenOperationException;
 import com.unicauca.lisw2t2g08.simulacro.domain.InsufficientQuestionsException;
+import com.unicauca.lisw2t2g08.simulacro.domain.SimulacroClosedException;
+import com.unicauca.lisw2t2g08.simulacro.domain.SimulacroNotFoundException;
 
 /** Traduce las excepciones del dominio y la aplicación a respuestas HTTP. */
 @RestControllerAdvice
@@ -24,6 +26,17 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ForbiddenOperationException.class)
     public ResponseEntity<ErrorResponse> forbidden(ForbiddenOperationException e) {
         return build(HttpStatus.FORBIDDEN, e.getMessage());
+    }
+
+    @ExceptionHandler(SimulacroNotFoundException.class)
+    public ResponseEntity<ErrorResponse> notFound(SimulacroNotFoundException e) {
+        return build(HttpStatus.NOT_FOUND, e.getMessage());
+    }
+
+    // 409: el simulacro ya no admite cambios (calificado o tiempo agotado)
+    @ExceptionHandler(SimulacroClosedException.class)
+    public ResponseEntity<ErrorResponse> closed(SimulacroClosedException e) {
+        return build(HttpStatus.CONFLICT, e.getMessage());
     }
 
     // 422: la solicitud es válida pero no se puede cumplir con las preguntas publicadas que existen

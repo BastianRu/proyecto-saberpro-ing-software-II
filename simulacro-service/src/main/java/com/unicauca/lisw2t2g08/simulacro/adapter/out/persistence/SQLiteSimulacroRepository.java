@@ -7,7 +7,9 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -18,6 +20,7 @@ import com.unicauca.lisw2t2g08.simulacro.domain.DifficultyLevel;
 import com.unicauca.lisw2t2g08.simulacro.domain.ExamQuestion;
 import com.unicauca.lisw2t2g08.simulacro.domain.Simulacro;
 import com.unicauca.lisw2t2g08.simulacro.domain.SimulacroFilter;
+import com.unicauca.lisw2t2g08.simulacro.domain.SimulacroStatus;
 
 /**
  * Adaptador de salida: implementa ISimulacroRepository con JDBC sobre SQLite. Las preguntas se
@@ -57,7 +60,7 @@ public class SQLiteSimulacroRepository implements ISimulacroRepository {
 
     private void insertSimulacro(Simulacro s) throws SQLException {
         String sql = "INSERT INTO simulacros (id, student_login, competence, topic, difficulty,"
-                + " time_limit_seconds, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)";
+                + " time_limit_seconds, created_at, status, submitted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (PreparedStatement ps = connection.prepareStatement(sql)) {
             ps.setString(1, s.id());
             ps.setString(2, s.studentLogin());
@@ -66,14 +69,16 @@ public class SQLiteSimulacroRepository implements ISimulacroRepository {
             ps.setString(5, s.filter().difficulty() == null ? null : s.filter().difficulty().name());
             ps.setLong(6, s.timeLimit().toSeconds());
             ps.setString(7, s.createdAt().toString());
+            ps.setString(8, s.status().name());
+            ps.setString(9, s.submittedAt() == null ? null : s.submittedAt().toString());
             ps.executeUpdate();
         }
     }
 
     private void insertQuestions(Simulacro s) throws SQLException, JsonProcessingException {
         String sql = "INSERT INTO simulacro_questions (simulacro_id, position, question_id, name, context,"
-                + " statement, options, correct_index, competence, topic, difficulty)"
-                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                + " statement, options, correct_index, competence, topic, difficulty, selected_index)"
+                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (PreparedStatement ps = connection.prepareStatement(sql)) {
             int position = 0;
             for (ExamQuestion q : s.questions()) {
@@ -88,9 +93,55 @@ public class SQLiteSimulacroRepository implements ISimulacroRepository {
                 ps.setString(9, q.competence());
                 ps.setString(10, q.topic());
                 ps.setString(11, q.difficulty() == null ? null : q.difficulty().name());
+                setNullableInt(ps, 12, s.answers().get(q.id()));
                 ps.addBatch();
             }
             ps.executeBatch();
+        }
+    }
+
+    @Override
+    public synchronized void update(Simulacro s) {
+        try {
+            boolean previousAutoCommit = connection.getAutoCommit();
+            connection.setAutoCommit(false);
+            try {
+                try (PreparedStatement ps = connection.prepareStatement(
+                        "UPDATE simulacros SET status = ?, submitted_at = ? WHERE id = ?")) {
+                    ps.setString(1, s.status().name());
+                    ps.setString(2, s.submittedAt() == null ? null : s.submittedAt().toString());
+                    ps.setString(3, s.id());
+                    if (ps.executeUpdate() == 0) {
+                        throw new SQLException("No existe el simulacro " + s.id());
+                    }
+                }
+                try (PreparedStatement ps = connection.prepareStatement(
+                        "UPDATE simulacro_questions SET selected_index = ? WHERE simulacro_id = ? AND question_id = ?")) {
+                    for (ExamQuestion q : s.questions()) {
+                        setNullableInt(ps, 1, s.answers().get(q.id()));
+                        ps.setString(2, s.id());
+                        ps.setString(3, q.id());
+                        ps.addBatch();
+                    }
+                    ps.executeBatch();
+                }
+                connection.commit();
+            } catch (SQLException e) {
+                connection.rollback(); // o se guarda todo el cambio o nada
+                throw e;
+            } finally {
+                connection.setAutoCommit(previousAutoCommit);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Error al actualizar el simulacro " + s.id(), e);
+        }
+    }
+
+    private static void setNullableInt(PreparedStatement ps, int index, Integer value) throws SQLException {
+        if (value == null) {
+            ps.setNull(index, java.sql.Types.INTEGER);
+        } else {
+            ps.setInt(index, value);
         }
     }
 
@@ -104,16 +155,22 @@ public class SQLiteSimulacroRepository implements ISimulacroRepository {
                 }
                 SimulacroFilter filter = new SimulacroFilter(rs.getString("competence"), rs.getString("topic"),
                         difficulty(rs.getString("difficulty")));
-                return Optional.of(new Simulacro(id, rs.getString("student_login"), filter, questionsOf(id),
+                Map<String, Integer> answers = new LinkedHashMap<>();
+                List<ExamQuestion> questions = questionsOf(id, answers);
+                String submitted = rs.getString("submitted_at");
+                return Optional.of(Simulacro.reconstitute(id, rs.getString("student_login"), filter, questions,
                         Duration.ofSeconds(rs.getLong("time_limit_seconds")),
-                        Instant.parse(rs.getString("created_at"))));
+                        Instant.parse(rs.getString("created_at")), SimulacroStatus.valueOf(rs.getString("status")),
+                        answers, submitted == null ? null : Instant.parse(submitted)));
             }
         } catch (SQLException | JsonProcessingException e) {
             throw new IllegalStateException("Error al consultar el simulacro " + id, e);
         }
     }
 
-    private List<ExamQuestion> questionsOf(String simulacroId) throws SQLException, JsonProcessingException {
+    // Lee las preguntas en orden y deja en 'answers' la opción marcada de cada una respondida
+    private List<ExamQuestion> questionsOf(String simulacroId, Map<String, Integer> answers)
+            throws SQLException, JsonProcessingException {
         List<ExamQuestion> questions = new ArrayList<>();
         try (PreparedStatement ps = connection.prepareStatement(
                 "SELECT * FROM simulacro_questions WHERE simulacro_id = ? ORDER BY position")) {
@@ -125,6 +182,10 @@ public class SQLiteSimulacroRepository implements ISimulacroRepository {
                             json.readValue(rs.getString("options"), STRING_LIST), rs.getInt("correct_index"),
                             rs.getString("competence"), rs.getString("topic"),
                             difficulty(rs.getString("difficulty"))));
+                    int selected = rs.getInt("selected_index");
+                    if (!rs.wasNull()) {
+                        answers.put(rs.getString("question_id"), selected);
+                    }
                 }
             }
         }
