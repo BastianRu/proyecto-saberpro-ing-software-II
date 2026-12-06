@@ -1,7 +1,7 @@
 # ADR-022: Almacenamiento para ejecutar varias copias de un servicio
 
 - **Estado:** Propuesta (pendiente de decisión del equipo)
-- **Fecha:** 2026-12-06
+- **Fecha:** 2026-12-06 (historial Git: `10408b3`)
 
 ## Contexto
 

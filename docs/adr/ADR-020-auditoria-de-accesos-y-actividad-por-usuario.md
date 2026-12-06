@@ -1,7 +1,7 @@
 # ADR-020: Auditoría de accesos y consulta de actividad por usuario
 
 - **Estado:** Propuesta
-- **Fecha:** 2026-12-06
+- **Fecha:** 2026-12-06 (historial Git: `efece5c`)
 
 ## Contexto
 

@@ -1,7 +1,7 @@
 # ADR-019: Template Method para desglosar resultados
 
 - **Estado:** Propuesta
-- **Fecha:** 2026-12-06
+- **Fecha:** 2026-12-06 (historial Git: `2eabd43`)
 
 ## Contexto
 

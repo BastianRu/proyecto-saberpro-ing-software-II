@@ -1,7 +1,7 @@
 # ADR-013: Puertos y adaptadores en los microservicios
 
 - **Estado:** Aceptada (implementada)
-- **Fecha:** 2026-12-05
+- **Fecha:** 2026-12-06 (historial Git: `1cf09ea`)
 - **Escenarios de calidad que respalda:** M1, M2 (ver MiniQAW v3, hoja "5. Refinamiento Entrega 3")
 
 ## Contexto

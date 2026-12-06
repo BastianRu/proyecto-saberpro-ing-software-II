@@ -1,7 +1,7 @@
 # ADR-018: Secretos fuera del repositorio
 
 - **Estado:** Propuesta
-- **Fecha:** 2026-12-06
+- **Fecha:** 2026-12-06 (historial Git: `95f5520`)
 
 ## Contexto
 

@@ -1,7 +1,7 @@
 # ADR-017: Formato de evaluación en la revisión por pares
 
 - **Estado:** Propuesta
-- **Fecha:** 2026-12-06
+- **Fecha:** 2026-12-06 (historial Git: `1da30fd`)
 
 ## Contexto
 
