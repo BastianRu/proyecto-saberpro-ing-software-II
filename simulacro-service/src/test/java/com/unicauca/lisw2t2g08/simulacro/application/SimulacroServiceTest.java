@@ -263,6 +263,67 @@ class SimulacroServiceTest {
         assertThrows(SimulacroNotFoundException.class, () -> service.submit(ANA, "no-existe"));
     }
 
+    // ---- HU06.3: historial
+
+    @Test
+    void elHistorialListaSoloLosSimulacrosDelEstudianteDelMasRecienteAlMasAntiguo() {
+        Simulacro first = generated();
+        clock.advance(Duration.ofMinutes(1));
+        Simulacro second = generated();
+        clock.advance(Duration.ofMinutes(1));
+        service.generate(command(BETO, null, null, null, 3));
+
+        var history = service.history(ANA);
+
+        assertEquals(java.util.List.of(second.id(), first.id()), history.stream().map(Simulacro::id).toList());
+        assertTrue(history.stream().allMatch(s -> s.studentLogin().equals("ana")));
+    }
+
+    @Test
+    void elHistorialMuestraElPuntajeDeLosCalificadosYNadaDeLosEnCurso() {
+        Simulacro done = generated();
+        answer(ANA, done, done.questions().get(0).id(), 2);
+        service.submit(ANA, done.id());
+        clock.advance(Duration.ofMinutes(1));
+        Simulacro running = generated();
+
+        var history = service.history(ANA);
+
+        assertEquals(running.id(), history.get(0).id());
+        assertEquals(SimulacroStatus.EN_CURSO, history.get(0).status());
+        assertTrue(history.get(0).score().isEmpty());
+        assertEquals(new Score(1, 4), history.get(1).score().orElseThrow());
+    }
+
+    @Test
+    void elHistorialMuestraCalificadoUnSimulacroVencidoSinGuardarNada() {
+        Simulacro s = generated();
+        answer(ANA, s, s.questions().get(0).id(), 2);
+        clock.advance(Duration.ofMinutes(50)); // el límite es de 45
+
+        Simulacro listed = service.history(ANA).get(0);
+
+        assertEquals(new Score(1, 4), listed.score().orElseThrow());
+        assertEquals(NOW.plus(Duration.ofMinutes(45)), listed.submittedAt());
+        assertEquals(SimulacroStatus.EN_CURSO, repository.saved.get(s.id()).status(),
+                "listar no escribe: el cierre se guarda al abrir el simulacro");
+    }
+
+    @Test
+    void sinSimulacrosElHistorialEstaVacio() {
+        assertTrue(service.history(ANA).isEmpty());
+    }
+
+    @Test
+    void soloUnEstudiantePuedeVerSuHistorial() {
+        generated();
+
+        for (String role : new String[] {"DOCENTE", "ADMINISTRADOR", "AUTOR_PREGUNTAS", "REVISOR"}) {
+            AuthenticatedUser user = new AuthenticatedUser("ana", role, "t");
+            assertThrows(ForbiddenOperationException.class, () -> service.history(user), role);
+        }
+    }
+
     @Test
     void unaRespuestaInvalidaNoCambiaNada() {
         Simulacro s = generated();

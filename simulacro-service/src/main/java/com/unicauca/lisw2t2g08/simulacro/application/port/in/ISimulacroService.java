@@ -1,5 +1,7 @@
 package com.unicauca.lisw2t2g08.simulacro.application.port.in;
 
+import java.util.List;
+
 import com.unicauca.lisw2t2g08.simulacro.application.security.AuthenticatedUser;
 import com.unicauca.lisw2t2g08.simulacro.domain.Simulacro;
 
@@ -47,4 +49,13 @@ public interface ISimulacroService {
      * @throws com.unicauca.lisw2t2g08.simulacro.domain.SimulacroClosedException si ya está calificado o se agotó el tiempo.
      */
     Simulacro submit(AuthenticatedUser user, String simulacroId);
+
+    /**
+     * HU06.3: lista los simulacros del estudiante, del más reciente al más antiguo. Los que ya
+     * vencieron sin enviarse aparecen calificados, con la hora del vencimiento; este cierre no se
+     * guarda aquí sino al abrir el simulacro, y el resultado es el mismo de todos modos.
+     *
+     * @throws com.unicauca.lisw2t2g08.simulacro.domain.ForbiddenOperationException si el usuario no es estudiante.
+     */
+    List<Simulacro> history(AuthenticatedUser user);
 }

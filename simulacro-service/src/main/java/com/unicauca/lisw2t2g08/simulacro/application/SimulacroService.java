@@ -2,6 +2,7 @@ package com.unicauca.lisw2t2g08.simulacro.application;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
@@ -97,6 +98,18 @@ public class SimulacroService implements ISimulacroService {
         simulacro.submit(clock.instant());
         repository.update(simulacro);
         return simulacro;
+    }
+
+    // Solo lectura: el cierre por vencimiento se hace sobre las copias cargadas y no se guarda.
+    // Es seguro porque la calificación depende solo de lo respondido y de la hora del vencimiento
+    // (no del momento en que se consulta); queda guardada cuando el estudiante abre el simulacro.
+    @Override
+    public List<Simulacro> history(AuthenticatedUser user) {
+        requireStudent(user);
+        List<Simulacro> simulacros = repository.findByStudent(user.login());
+        Instant now = clock.instant();
+        simulacros.forEach(s -> s.closeIfExpired(now));
+        return simulacros;
     }
 
     // Orden de comprobaciones: rol (403), existencia (404), dueño (403); luego el vencimiento

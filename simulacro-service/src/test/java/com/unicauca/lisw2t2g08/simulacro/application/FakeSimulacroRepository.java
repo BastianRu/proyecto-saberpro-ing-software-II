@@ -1,8 +1,11 @@
 package com.unicauca.lisw2t2g08.simulacro.application;
 
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import com.unicauca.lisw2t2g08.simulacro.application.port.out.ISimulacroRepository;
 import com.unicauca.lisw2t2g08.simulacro.domain.Simulacro;
@@ -31,6 +34,19 @@ public class FakeSimulacroRepository implements ISimulacroRepository {
     @Override
     public Optional<Simulacro> findById(String id) {
         return Optional.ofNullable(saved.get(id)).map(FakeSimulacroRepository::copy);
+    }
+
+    @Override
+    public List<Simulacro> findByStudent(String studentLogin) {
+        return saved.values().stream().filter(s -> s.studentLogin().equals(studentLogin))
+                .map(FakeSimulacroRepository::copy)
+                .sorted(Comparator.comparing(Simulacro::createdAt).reversed()).collect(Collectors.toList());
+    }
+
+    @Override
+    public List<Simulacro> findAll() {
+        return saved.values().stream().map(FakeSimulacroRepository::copy)
+                .sorted(Comparator.comparing(Simulacro::createdAt)).collect(Collectors.toList());
     }
 
     private static Simulacro copy(Simulacro s) {

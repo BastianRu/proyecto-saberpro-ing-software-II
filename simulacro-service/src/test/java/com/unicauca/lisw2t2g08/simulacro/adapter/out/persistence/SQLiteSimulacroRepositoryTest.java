@@ -150,6 +150,58 @@ class SQLiteSimulacroRepositoryTest {
         assertEquals(null, loaded.questions().get(0).difficulty());
     }
 
+    private Simulacro saveFor(String student, Instant createdAt) {
+        Simulacro s = new SimulacroBuilder(new Random(3)).forStudent(student).withQuantity(2)
+                .withTimeLimit(Duration.ofMinutes(60)).createdAt(createdAt)
+                .build(Questions.many(4, "Lectura", "T1", DifficultyLevel.MEDIA));
+        repository.save(s);
+        return s;
+    }
+
+    @Test
+    void findByStudentDevuelveSoloLosDelEstudianteDelMasRecienteAlMasAntiguo() {
+        Simulacro old = saveFor("ana", Instant.parse("2026-12-01T10:00:00Z"));
+        Simulacro recent = saveFor("ana", Instant.parse("2026-12-03T10:00:00Z"));
+        saveFor("beto", Instant.parse("2026-12-02T10:00:00Z"));
+
+        List<Simulacro> found = repository.findByStudent("ana");
+
+        assertEquals(List.of(recent.id(), old.id()), found.stream().map(Simulacro::id).toList());
+        assertTrue(repository.findByStudent("nadie").isEmpty());
+    }
+
+    @Test
+    void elOrdenPorFechaNoDependeDeLaFormaDeEscribirLasFracciones() {
+        // Como texto, "…:00.500Z" queda antes que "…:00Z"; el orden debe ser el del instante
+        Simulacro exact = saveFor("ana", Instant.parse("2026-12-01T10:00:00Z"));
+        Simulacro half = saveFor("ana", Instant.parse("2026-12-01T10:00:00.500Z"));
+
+        assertEquals(List.of(half.id(), exact.id()),
+                repository.findByStudent("ana").stream().map(Simulacro::id).toList());
+    }
+
+    @Test
+    void findAllDevuelveLosDeTodosDelMasAntiguoAlMasReciente() {
+        Simulacro b = saveFor("beto", Instant.parse("2026-12-02T10:00:00Z"));
+        Simulacro a = saveFor("ana", Instant.parse("2026-12-01T10:00:00Z"));
+
+        assertEquals(List.of(a.id(), b.id()), repository.findAll().stream().map(Simulacro::id).toList());
+    }
+
+    @Test
+    void losSimulacrosListadosTraenSusRespuestasYSuCalificacion() {
+        Simulacro s = saveFor("ana", Instant.parse("2026-12-01T10:00:00Z"));
+        s.answer(s.questions().get(0).id(), 2, s.createdAt().plusSeconds(5));
+        s.submit(s.createdAt().plusSeconds(30));
+        repository.update(s);
+
+        Simulacro listed = repository.findByStudent("ana").get(0);
+
+        assertEquals(SimulacroStatus.CALIFICADO, listed.status());
+        assertEquals(s.score(), listed.score());
+        assertEquals(s.answers(), listed.answers());
+    }
+
     @Test
     void unIdInexistenteDevuelveVacio() {
         assertTrue(repository.findById("no-existe").isEmpty());

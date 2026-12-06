@@ -15,7 +15,9 @@ import org.springframework.context.annotation.Configuration;
 import com.unicauca.lisw2t2g08.simulacro.adapter.in.security.TokenVerifier;
 import com.unicauca.lisw2t2g08.simulacro.adapter.out.client.RestQuestionBankClient;
 import com.unicauca.lisw2t2g08.simulacro.adapter.out.persistence.SQLiteSimulacroRepository;
+import com.unicauca.lisw2t2g08.simulacro.application.PerformanceService;
 import com.unicauca.lisw2t2g08.simulacro.application.SimulacroService;
+import com.unicauca.lisw2t2g08.simulacro.application.port.in.IPerformanceService;
 import com.unicauca.lisw2t2g08.simulacro.application.port.in.ISimulacroService;
 import com.unicauca.lisw2t2g08.simulacro.application.port.out.IQuestionBankClient;
 import com.unicauca.lisw2t2g08.simulacro.application.port.out.ISimulacroRepository;
@@ -88,6 +90,12 @@ public class SimulacroConfig {
                                               Clock clock, Random random,
                                               @Value("${simulacro.time-limit-minutes}") long timeLimitMinutes) {
         return new SimulacroService(questionBank, repository, clock, random, Duration.ofMinutes(timeLimitMinutes));
+    }
+
+    @Bean
+    public IPerformanceService performanceService(ISimulacroRepository repository, Clock clock,
+                                                  @Value("${simulacro.performance.min-answered}") int minAnswered) {
+        return new PerformanceService(repository, clock, minAnswered);
     }
 
     @Bean

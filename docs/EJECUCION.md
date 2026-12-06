@@ -79,7 +79,7 @@ En ejecución en contenedores, cada servicio guarda su base SQLite en `/app/data
 - `banco-service/src/main/resources/application.properties` (`BANCO_DB_URL`, `BANCO_SAMPLE_DATA_ENABLED`, `AUTH_TOKEN_SECRET`, `RABBITMQ_*`)
 - `revision-service/src/main/resources/application.properties` (`REVISION_DB_URL`, `REVISION_BANCO_URL`, `AUTH_TOKEN_SECRET`, `RABBITMQ_*`)
 - `auditoria-service/src/main/resources/application.properties` (`AUDITORIA_DB_URL`, `AUTH_TOKEN_SECRET`, `RABBITMQ_*`)
-- `simulacro-service/src/main/resources/application.properties` (`SIMULACRO_DB_URL`, `SIMULACRO_BANCO_URL`, `SIMULACRO_TIME_LIMIT_MINUTES`, `AUTH_TOKEN_SECRET`)
+- `simulacro-service/src/main/resources/application.properties` (`SIMULACRO_DB_URL`, `SIMULACRO_BANCO_URL`, `SIMULACRO_TIME_LIMIT_MINUTES`, `SIMULACRO_MIN_ANSWERED`, `AUTH_TOKEN_SECRET`)
 
 El secreto compartido tiene valor por defecto de desarrollo. Para un entorno no local, el equipo debe acordar su gestión y rotación; esta guía no describe un despliegue productivo.
 

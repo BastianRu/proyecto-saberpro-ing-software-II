@@ -1,5 +1,6 @@
 package com.unicauca.lisw2t2g08.simulacro.application.port.out;
 
+import java.util.List;
 import java.util.Optional;
 
 import com.unicauca.lisw2t2g08.simulacro.domain.Simulacro;
@@ -15,4 +16,10 @@ public interface ISimulacroRepository {
 
     /** Guarda el estado actual de un simulacro ya existente (respuestas, estado y calificación) de forma atómica. */
     void update(Simulacro simulacro);
+
+    /** @return los simulacros de ese estudiante, del más reciente al más antiguo (por fecha de generación). */
+    List<Simulacro> findByStudent(String studentLogin);
+
+    /** @return todos los simulacros de todos los estudiantes, del más antiguo al más reciente. */
+    List<Simulacro> findAll();
 }

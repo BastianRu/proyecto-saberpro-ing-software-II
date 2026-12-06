@@ -7,6 +7,7 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -135,6 +136,44 @@ public class SQLiteSimulacroRepository implements ISimulacroRepository {
         } catch (SQLException e) {
             throw new IllegalStateException("Error al actualizar el simulacro " + s.id(), e);
         }
+    }
+
+    @Override
+    public synchronized List<Simulacro> findByStudent(String studentLogin) {
+        List<Simulacro> found = loadAll("SELECT id FROM simulacros WHERE student_login = ?", studentLogin);
+        found.sort(Comparator.comparing(Simulacro::createdAt).reversed());
+        return found;
+    }
+
+    @Override
+    public synchronized List<Simulacro> findAll() {
+        List<Simulacro> found = loadAll("SELECT id FROM simulacros");
+        found.sort(Comparator.comparing(Simulacro::createdAt));
+        return found;
+    }
+
+    // Lee los ids y luego carga cada simulacro con findById. Son varias consultas por simulacro,
+    // aceptable con SQLite local; el orden se aplica en Java porque created_at es texto ISO-8601
+    // y las fracciones de segundo distintas no ordenan bien como cadena.
+    private List<Simulacro> loadAll(String idsSql, String... parameters) {
+        List<String> ids = new ArrayList<>();
+        try (PreparedStatement ps = connection.prepareStatement(idsSql)) {
+            for (int i = 0; i < parameters.length; i++) {
+                ps.setString(i + 1, parameters[i]);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    ids.add(rs.getString("id"));
+                }
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Error al listar simulacros", e);
+        }
+        List<Simulacro> simulacros = new ArrayList<>();
+        for (String id : ids) {
+            findById(id).ifPresent(simulacros::add);
+        }
+        return simulacros;
     }
 
     private static void setNullableInt(PreparedStatement ps, int index, Integer value) throws SQLException {

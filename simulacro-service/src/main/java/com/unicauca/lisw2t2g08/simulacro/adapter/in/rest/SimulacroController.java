@@ -56,6 +56,11 @@ public class SimulacroController {
 
     public record FilterView(String competence, String topic, String difficulty) { }
 
+    private static FilterView filterView(Simulacro s) {
+        return new FilterView(s.filter().competence(), s.filter().topic(),
+                s.filter().difficulty() == null ? null : s.filter().difficulty().name());
+    }
+
     public record ScoreView(int correct, int total, double percentage) {
         static ScoreView of(Score s) {
             return new ScoreView(s.correct(), s.total(), s.percentage());
@@ -73,10 +78,22 @@ public class SimulacroController {
                     .collect(Collectors.toMap(QuestionResult::questionId, r -> r));
             return new SimulacroResponse(s.id(), s.studentLogin(), s.status(), s.createdAt(), s.deadline(),
                     s.timeLimit().toSeconds(), s.remaining(now).toSeconds(), s.quantity(),
-                    new FilterView(s.filter().competence(), s.filter().topic(),
-                            s.filter().difficulty() == null ? null : s.filter().difficulty().name()),
+                    filterView(s),
                     s.questions().stream()
                             .map(q -> QuestionView.of(q, s.answers().get(q.id()), results.get(q.id()))).toList(),
+                    s.score().map(ScoreView::of).orElse(null), s.submittedAt());
+        }
+    }
+
+    /**
+     * Fila del historial: lo justo para listar. No lleva las preguntas (para eso está el detalle,
+     * {@code GET /simulacros/{id}}); el puntaje y la fecha de calificación solo existen si ya se calificó.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record HistoryItem(String id, SimulacroStatus status, Instant createdAt, FilterView filter, int quantity,
+                              ScoreView score, Instant submittedAt) {
+        static HistoryItem of(Simulacro s) {
+            return new HistoryItem(s.id(), s.status(), s.createdAt(), filterView(s), s.quantity(),
                     s.score().map(ScoreView::of).orElse(null), s.submittedAt());
         }
     }
@@ -95,6 +112,12 @@ public class SimulacroController {
                                       @RequestAttribute(BearerAuthFilter.USER_ATTRIBUTE) AuthenticatedUser user) {
         return view(service.generate(new GenerateSimulacroCommand(
                 user, request.competence(), request.topic(), request.difficulty(), request.quantity())));
+    }
+
+    /** HU06.3: historial del estudiante autenticado, del más reciente al más antiguo. */
+    @GetMapping
+    public List<HistoryItem> history(@RequestAttribute(BearerAuthFilter.USER_ATTRIBUTE) AuthenticatedUser user) {
+        return service.history(user).stream().map(HistoryItem::of).toList();
     }
 
     @GetMapping("/{id}")

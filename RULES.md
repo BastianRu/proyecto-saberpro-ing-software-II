@@ -89,7 +89,7 @@ La política se implementa con el patrón Strategy en `banco-service/.../securit
 
 ## Simulacros (`simulacro-service`, iteración 3)
 
-> **Fuente:** código de `simulacro-service` en la rama `refactor/hexagonal-puertos-adaptadores`; rutas relativas a `simulacro-service/src/main/java/com/unicauca/lisw2t2g08/simulacro/`. Ver `docs/adr/ADR-014-simulacro-service-strategy-builder.md`.
+> **Fuente:** código de `simulacro-service` en la rama `refactor/hexagonal-puertos-adaptadores`; rutas relativas a `simulacro-service/src/main/java/com/unicauca/lisw2t2g08/simulacro/`. Ver `docs/adr/ADR-014-simulacro-service-strategy-builder.md`, ADR-015 y ADR-016.
 
 | Código | Regla comprobable | Dónde se aplica |
 |---|---|---|
@@ -109,6 +109,13 @@ La política se implementa con el patrón Strategy en `banco-service/.../securit
 | S-13 | Si se agota el tiempo sin enviar, se califica automáticamente con lo respondido, con la hora del vencimiento; ocurre al primer acceso posterior y queda guardado. | `domain/Simulacro.java` (`closeIfExpired`), `application/SimulacroService.java` |
 | S-14 | Un simulacro calificado no se puede modificar ni enviar de nuevo (409). Una vez calificado, la respuesta muestra el puntaje y, por pregunta, la opción marcada, si acertó y la correcta. | `domain/Simulacro.java`, `adapter/in/rest/SimulacroController.java` |
 | S-15 | Solo el estudiante dueño consulta, responde y envía su simulacro: otro rol o estudiante recibe 403 sin cambios; uno inexistente, 404. | `application/SimulacroService.java` (`loadOwned`) |
+| S-16 | El historial lista solo los simulacros del estudiante autenticado, del más reciente al más antiguo, con fecha, filtros usados y puntaje (si está calificado); el detalle se abre con `GET /simulacros/{id}`. Otro rol recibe 403. | `application/SimulacroService.java` (`history`), `adapter/in/rest/SimulacroController.java` |
+| S-17 | Las estadísticas y reportes consideran solo simulacros calificados. El promedio es el de los porcentajes de cada simulacro, con un decimal; la evolución va en orden cronológico de calificación. | `domain/Performance.java` |
+| S-18 | Un simulacro vencido sin enviar cuenta como calificado con la hora del vencimiento; historial, estadísticas y reportes lo cierran en memoria y no guardan nada. | `application/SimulacroService.java`, `application/PerformanceService.java` |
+| S-19 | El porcentaje por competencia es acertadas sobre presentadas (lo no respondido cuenta como incorrecto). La competencia se evalúa solo si tiene al menos `simulacro.performance.min-answered` respondidas (5 por defecto, provisional); si no, se informa sin porcentaje. | `domain/CompetencePerformance.java`, `domain/Performance.java` |
+| S-20 | Se destacan la mejor y la peor competencia solo si hay al menos dos evaluadas con porcentajes distintos; un empate se resuelve por orden alfabético. | `domain/Performance.java` |
+| S-21 | `ESTUDIANTE` ve solo sus estadísticas. `DOCENTE` y `ADMINISTRADOR` ven los reportes por estudiante y por competencia; un estudiante, un autor o un revisor reciben 403. El «coordinador» del enunciado lo cubren docente y administrador (por confirmar). | `application/PerformanceService.java` |
+| S-22 | Sin token válido toda función responde 401; un rol o un dueño no permitido recibe 403 y el intento no cambia ningún dato. | `adapter/in/security/BearerAuthFilter.java`, `AccessControlTest` |
 
 Endpoints (todos con `Authorization: Bearer <token>`):
 
@@ -118,6 +125,12 @@ Endpoints (todos con `Authorization: Bearer <token>`):
 | `GET` | `/simulacros/{id}` | `200`, `401`, `403`, `404` |
 | `PUT` | `/simulacros/{id}/respuestas/{preguntaId}` — `{"option": n}` (n desde 0) | `200`, `400`, `401`, `403`, `404`, `409` |
 | `POST` | `/simulacros/{id}/enviar` | `200`, `401`, `403`, `404`, `409` |
+| `GET` | `/simulacros` — historial propio | `200`, `401`, `403` |
+| `GET` | `/estadisticas/mias` — cantidad, promedio y evolución | `200`, `401`, `403` |
+| `GET` | `/estadisticas/mias/competencias` — aciertos por competencia, mejor y peor | `200`, `401`, `403` |
+| `GET` | `/reportes/estudiantes` — resumen de cada estudiante (docente, administrador) | `200`, `401`, `403` |
+| `GET` | `/reportes/estudiantes/{login}` — detalle de un estudiante por competencia | `200`, `401`, `403` |
+| `GET` | `/reportes/competencias` — competencias de todos los estudiantes juntos | `200`, `401`, `403` |
 
 ## Eventos y persistencia
 
@@ -153,3 +166,4 @@ Fuentes de traducción HTTP: `*/api/ApiExceptionHandler.java` y `*Controller.jav
 6. Reglas académicas adicionales de calidad pedagógica no comprobables en los filtros actuales.
 7. Validar con el profesor cuáles patrones de diseño cuentan como «los vistos».
 8. Duración del simulacro, si hay un máximo de preguntas por simulacro y que las preguntas sin responder cuenten como incorrectas (HU06.1 y HU06.2 las marcan «confirmar»); el reloj corre desde la generación (ADR-015).
+9. Mínimo de preguntas respondidas para evaluar una competencia (5 provisional) y si «coordinadores» se cubre con docente y administrador (HU07.2 y HU07.3 los marcan «confirmar»); ADR-016.
