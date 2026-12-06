@@ -7,11 +7,14 @@ import java.sql.Statement;
 import java.time.Clock;
 import java.time.Duration;
 
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import com.unicauca.lisw2t2g08.auth.adapter.out.messaging.RabbitAccessEventPublisher;
 import com.unicauca.lisw2t2g08.auth.adapter.out.security.Argon2PasswordHasher;
+import com.unicauca.lisw2t2g08.auth.application.port.out.IAccessEventPublisher;
 import com.unicauca.lisw2t2g08.auth.application.port.out.IUserRepository;
 import com.unicauca.lisw2t2g08.auth.adapter.out.persistence.SQLiteUserRepository;
 import com.unicauca.lisw2t2g08.auth.application.port.out.IPasswordHasher;
@@ -49,8 +52,14 @@ public class AuthConfig {
     }
 
     @Bean
-    public IUserService userService(IUserRepository repository, IPasswordHasher hasher, TokenSigner signer) {
-        return new UserService(repository, hasher, signer);
+    public IAccessEventPublisher accessEventPublisher(RabbitTemplate rabbitTemplate) {
+        return new RabbitAccessEventPublisher(rabbitTemplate);
+    }
+
+    @Bean
+    public IUserService userService(IUserRepository repository, IPasswordHasher hasher, TokenSigner signer,
+                                    IAccessEventPublisher events) {
+        return new UserService(repository, hasher, signer, events, Clock.systemUTC());
     }
 
     private static void initializeSchema(Connection connection) throws SQLException {

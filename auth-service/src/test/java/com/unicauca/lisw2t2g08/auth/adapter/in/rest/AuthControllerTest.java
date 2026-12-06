@@ -11,9 +11,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.Test;
 
+import com.unicauca.lisw2t2g08.auth.application.RecordingAccessEventPublisher;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -24,7 +29,18 @@ import org.springframework.test.web.servlet.MockMvc;
         "auth.db.url=jdbc:sqlite::memory:",
         "auth.token.secret=secreto-de-prueba-0123456789"})
 @AutoConfigureMockMvc
+@Import(AuthControllerTest.TestBroker.class)
 class AuthControllerTest {
+
+    // Sin broker real: los eventos de inicio de sesión se guardan en memoria
+    @TestConfiguration
+    static class TestBroker {
+        @Bean
+        @Primary
+        RecordingAccessEventPublisher recordingPublisher() {
+            return new RecordingAccessEventPublisher();
+        }
+    }
 
     @Autowired
     private MockMvc mvc;

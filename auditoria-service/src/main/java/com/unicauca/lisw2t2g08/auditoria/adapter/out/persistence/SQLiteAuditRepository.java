@@ -44,11 +44,21 @@ public class SQLiteAuditRepository implements IAuditRepository {
 
     @Override
     public synchronized List<AuditRecord> findByQuestionId(String questionId) {
-        // occurred_at está en ISO-8601 UTC, así que el orden alfabético es el cronológico
-        String sql = "SELECT * FROM audit_records WHERE question_id = ? ORDER BY occurred_at, id";
+        return query("question_id", questionId);
+    }
+
+    @Override
+    public synchronized List<AuditRecord> findByUsername(String username) {
+        return query("username", username);
+    }
+
+    // occurred_at está en ISO-8601 UTC, así que el orden alfabético es el cronológico.
+    // "column" es siempre una constante de esta clase, nunca un dato del usuario.
+    private List<AuditRecord> query(String column, String value) {
+        String sql = "SELECT * FROM audit_records WHERE " + column + " = ? ORDER BY occurred_at, id";
         List<AuditRecord> records = new ArrayList<>();
         try (PreparedStatement ps = connection.prepareStatement(sql)) {
-            ps.setString(1, questionId);
+            ps.setString(1, value);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     records.add(new AuditRecord(rs.getString("event_id"), rs.getString("question_id"),
@@ -58,7 +68,7 @@ public class SQLiteAuditRepository implements IAuditRepository {
                 }
             }
         } catch (SQLException e) {
-            throw new RuntimeException("Error al consultar el historial de la pregunta " + questionId, e);
+            throw new RuntimeException("Error al consultar los registros de auditoría de " + value, e);
         }
         return records;
     }

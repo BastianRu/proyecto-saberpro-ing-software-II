@@ -21,6 +21,7 @@ public class AmqpConfig {
 
     public static final String EXCHANGE = "saberpro.events";
     public static final String QUEUE = "auditoria.preguntas";
+    public static final String ACCESS_QUEUE = "auditoria.accesos";
 
     @Bean
     public TopicExchange eventsExchange() {
@@ -35,6 +36,17 @@ public class AmqpConfig {
     @Bean
     public Binding auditBinding(Queue auditQueue, TopicExchange eventsExchange) {
         return BindingBuilder.bind(auditQueue).to(eventsExchange).with("question.*");
+    }
+
+    // Inicios de sesión que publica auth-service (auth.login-succeeded y auth.login-failed)
+    @Bean
+    public Queue accessQueue() {
+        return new Queue(ACCESS_QUEUE, true);
+    }
+
+    @Bean
+    public Binding accessBinding(Queue accessQueue, TopicExchange eventsExchange) {
+        return BindingBuilder.bind(accessQueue).to(eventsExchange).with("auth.*");
     }
 
     // INFERRED: el tipo a deserializar sale del parámetro del @RabbitListener, no de la cabecera

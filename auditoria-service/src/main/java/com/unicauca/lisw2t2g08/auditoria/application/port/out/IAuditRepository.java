@@ -15,4 +15,7 @@ public interface IAuditRepository {
 
     /** @return historial de la pregunta, del evento más antiguo al más reciente. */
     List<AuditRecord> findByQuestionId(String questionId);
+
+    /** @return las acciones sobre preguntas hechas por ese usuario, de la más antigua a la más reciente. */
+    List<AuditRecord> findByUsername(String username);
 }
