@@ -23,7 +23,7 @@ Fechas derivadas del historial Git: cambios de implementación de la arquitectur
 | [ADR-019](ADR-019-template-method-desglose-de-resultados.md) | Template Method para desglosar resultados por competencia, tema o dificultad | Propuesta | 2026-12-06 |
 | [ADR-020](ADR-020-auditoria-de-accesos-y-actividad-por-usuario.md) | Auditoría de accesos (login correcto y fallido) y consulta de actividad por usuario | Propuesta | 2026-12-06 |
 | [ADR-021](ADR-021-reenvio-de-eventos-no-publicados.md) | Reenvío de eventos que no se pudieron publicar: cola persistente con Decorator y scheduler | Propuesta | 2026-12-06 |
-| [ADR-022](ADR-022-almacenamiento-para-varias-copias.md) | Almacenamiento para varias copias de un servicio: PostgreSQL conservando SQLite, con piloto en Auditoría | Propuesta (pendiente de decisión) | 2026-12-06 |
+| [ADR-022](ADR-022-almacenamiento-para-varias-copias.md) | Almacenamiento para varias copias de un servicio: se mantiene SQLite y una sola copia por servicio | Aceptada | 2026-12-06 |
 
 > **Numeración:** no existen ADR-011 ni ADR-012; no hay rastro de ellos en el repositorio ni en su historial, así que son números sin uso y no se reasignan para no romper referencias.
 

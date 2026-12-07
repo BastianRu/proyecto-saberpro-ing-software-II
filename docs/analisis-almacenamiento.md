@@ -74,6 +74,6 @@ Es el servicio con menos riesgo y la mejor prueba de la infraestructura común:
 
 El piloto **requiere el daemon de Docker** (hoy desactivado a propósito), un contenedor PostgreSQL y ADR-018 para sus credenciales.
 
-## 7. Decisión pendiente
+## 7. Decisión
 
-Hay que decidir (equipo y, por lo que registra `docs/PENDIENTES.md`, el profesor) si la limitación se acepta (A) o se corrige (C), y en ese caso si se hace el piloto. Ver `docs/adr/ADR-022-almacenamiento-para-varias-copias.md`.
+El equipo decidió el 2026-12-06 **aceptar la limitación y mantener SQLite (A)**, sin piloto. Falta confirmar con el profesor que es aceptable frente al enunciado. Ver `docs/adr/ADR-022-almacenamiento-para-varias-copias.md`.

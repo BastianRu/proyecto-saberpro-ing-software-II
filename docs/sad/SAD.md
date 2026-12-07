@@ -44,7 +44,7 @@ La primera iteración fue un monolito de escritorio (Java SE 17, JavaFX 21, SQLi
 
 - **Asignación automática de revisores (HU05 avanzada)** y una rúbrica cuantitativa con puntajes: no están implementadas.
 - **Cliente JavaFX:** usa Auth, Banco, Revisión y Auditoría por REST (ADR-009); no tiene pantalla de simulacros, estadísticas individuales ni reportes, y sus llamadas HTTP bloquean el hilo de JavaFX hasta 5 s (deuda DT1).
-- **Varias copias de un servicio:** hoy cada servicio corre en una sola copia con su archivo SQLite. Hay un análisis y una propuesta (ADR-022), pendientes de decisión.
+- **Varias copias de un servicio:** hoy cada servicio corre en una sola copia con su archivo SQLite. Limitación aceptada por decisión del equipo (ADR-022): se mantiene SQLite y una sola copia; el análisis con el camino a PostgreSQL queda documentado.
 - **Entorno de producción y CI:** no existen; el sistema se ejecuta en local con Docker Compose y las pruebas con Maven.
 - **Borrado físico de preguntas:** prohibido (RNF-16); las preguntas se archivan.
 
@@ -212,7 +212,7 @@ Cada decisión significativa tiene su Architecture Decision Record en `docs/adr/
 
 <!-- ADR-TABLA -->
 
-Los ADR-011 y ADR-012 no existen: son números sin uso que no se reasignan para no romper referencias. Los ADR en estado «Propuesta» están redactados pero pendientes de la revisión del equipo y del profesor; el ADR-022 además espera una decisión sobre el almacenamiento.
+Los ADR-011 y ADR-012 no existen: son números sin uso que no se reasignan para no romper referencias. Los ADR en estado «Propuesta» están redactados pero pendientes de la revisión del equipo y del profesor; el ADR-022 ya fue aceptado (se mantiene SQLite).
 
 # 9. Riesgos y deuda técnica
 
@@ -223,7 +223,7 @@ Matriz viva. Cambió respecto de la iteración 2: R1, R2 y R4 se atendieron en p
 | ID | Riesgo | Prob. | Impacto | Estado y mitigación |
 |---|---|---|---|---|
 | R1 | Pérdida de eventos del Banco si RabbitMQ no responde. | Baja | Medio | **Mitigado en parte (ADR-021).** Los eventos que el broker no acepta se guardan en `pending_events` y se reenvían en orden con entrega al menos una vez. Queda una ventana: si el proceso muere entre guardar el cambio y guardar el evento pendiente, el evento se pierde (la cola no es transaccional; ver DT3). |
-| R2 | Concurrencia en SQLite con varias copias de un servicio. | Media | Alto | **Analizado, sin decidir (ADR-022).** Una conexión compartida con `synchronized` solo protege dentro de un proceso. Propuesta: PostgreSQL conservando SQLite, con piloto en Auditoría, y mover los invariantes a la base de datos. Hoy se opera con una sola copia por servicio. |
+| R2 | Concurrencia en SQLite con varias copias de un servicio. | Media | Alto | **Aceptado (ADR-022).** Una conexión compartida con `synchronized` solo protege dentro de un proceso. Se mantiene SQLite y una sola copia por servicio; migrar a PostgreSQL con piloto en Auditoría (54–80 h) queda como camino documentado. |
 | R3 | Inconsistencia en Revisión si el Banco aprueba y falla su persistencia local. | Baja | Medio | Sin cambios. Incorporar compensación o confirmación asíncrona basada en un evento de respuesta. |
 | R4 | Clave de firma del token por defecto en entornos no locales. | Baja | Alto | **Mitigado (ADR-018).** Sin valor por defecto: el servicio no arranca sin la clave. Persiste el riesgo de que `.env` se comparta o se filtre; `scripts/verificar-secretos.sh` permite comprobar que no haya secretos versionados. |
 | R5 | Falta de observabilidad distribuida y de métricas. | Media | Medio | Sin cambios. Spring Boot Actuator, Micrometer y Prometheus/Grafana; sin fecha. |
@@ -286,7 +286,7 @@ Matriz viva. Cambió respecto de la iteración 2: R1, R2 y R4 se atendieron en p
 | Iteración 1 | Cliente JavaFX, persistencia local SQLite y patrones MVC, Observer, Pipeline y State. | §1, §6 | `README.md` (cliente); ADR-009 |
 | Iteración 2 | Servicios auth, banco, revisión y auditoría; mensajería RabbitMQ; validación embebida; ciclo de vida con State. | §3 a §9 | `docs/decisiones-iteracion-2.md`; ADR-001 a ADR-010 |
 | Iteración 3 | Servicio de simulacros (HU06, HU07); formato de evaluación (HU05.3); auditoría de accesos; puertos y adaptadores; secretos; reenvío de eventos; análisis de almacenamiento. | Todas | ADR-013 a ADR-022; `docs/patrones.md` |
-| Siguiente | Pantallas del cliente para simulacros y reportes; decisión de almacenamiento (ADR-022); outbox transaccional. | §4, §6, §9 | `docs/PENDIENTES.md` |
+| Siguiente | Pantallas del cliente para simulacros y reportes; confirmar con el profesor la limitación de SQLite (ADR-022); outbox transaccional. | §4, §6, §9 | `docs/PENDIENTES.md` |
 
 # Anexo C. Herramientas
 

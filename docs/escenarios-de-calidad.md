@@ -52,4 +52,4 @@
 ## Pendiente de validar
 
 - Todas las medidas anteriores con el profesor, y las de usabilidad (QS2, QS9, QS11, QS13) con una prueba con personas usuarias reales.
-- QS14 depende de la decisión sobre el almacenamiento (ADR-022), todavía abierta.
+- QS14 queda **no cumplido por decisión**: el equipo mantiene SQLite y una sola copia por servicio (ADR-022). Las cifras de esfuerzo son la estimación de la alternativa no adoptada.

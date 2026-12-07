@@ -1,7 +1,7 @@
 # ADR-022: Almacenamiento para ejecutar varias copias de un servicio
 
-- **Estado:** Propuesta (pendiente de decisión del equipo)
-- **Fecha:** 2026-12-06 (historial Git: `10408b3`)
+- **Estado:** Aceptada: se mantiene SQLite (opción A); el camino a PostgreSQL queda documentado y no adoptado
+- **Fecha:** 2026-12-06 (propuesta: historial Git `10408b3`; decisión del equipo el mismo día)
 
 ## Contexto
 
@@ -9,22 +9,28 @@ Cada servicio usa SQLite con una única conexión por proceso y `synchronized` (
 
 Hallazgo principal: cambiar de motor no basta. Varias invariantes de negocio dependen de `synchronized` (numeración de preguntas del Banco, `take` y `submitVerdict` de Revisión, `submit` de Simulacro) y ese cerrojo no excluye a procesos distintos.
 
-## Decisión propuesta
+## Decisión
 
-- Adoptar **PostgreSQL** como almacenamiento para varias copias, **conservando** el adaptador SQLite y eligiendo por configuración, de modo que las pruebas actuales sigan corriendo sin Docker.
-- Las invariantes que hoy protege `synchronized` pasan a la base de datos: secuencia para los ids del Banco, actualizaciones condicionales (`WHERE status = …`) en Revisión y Simulacro, restricción de unicidad traducida a error de negocio en Auth, y `SKIP LOCKED` para el reenvío de eventos del Banco.
-- **Piloto: `auditoria-service` con dos copias**, por ser idempotente en la base y sin cambios de lógica; estimado en 16–24 h e incluye la infraestructura común reutilizable.
-- Esfuerzo total estimado de migrar los cinco servicios: **54–80 h**.
+**Mantener SQLite (opción A)** y operar cada servicio con **una sola copia**. No se migra a PostgreSQL ni se hace el piloto con dos copias. La limitación queda aceptada de forma explícita: este sistema no admite ejecutar varias copias de un mismo servicio, y no se afirma escalado horizontal.
+
+Por qué: la migración cuesta de 54 a 80 horas, exige un contenedor de base de datos y reescribir las invariantes que hoy protege `synchronized`, y el alcance del sprint no la incluye. El análisis (`docs/analisis-almacenamiento.md`) queda como camino documentado si el requisito cambia.
+
+### Camino futuro (no adoptado)
+
+- Adoptar PostgreSQL conservando el adaptador SQLite y eligiendo por configuración.
+- Pasar a la base de datos las invariantes que hoy protege `synchronized`: secuencia para los ids del Banco, actualizaciones condicionales (`WHERE status = …`) en Revisión y Simulacro, unicidad traducida a error de negocio en Auth y `SKIP LOCKED` para el reenvío de eventos del Banco.
+- Piloto en `auditoria-service` con dos copias (16–24 h).
 
 ## Alternativas consideradas
 
-- **Mantener SQLite (A):** costo cero; solo válida si el profesor acepta la limitación ya registrada.
+- **Mantener SQLite (A):** costo cero. **Elegida.** Queda por confirmar con el profesor que la limitación es aceptable frente al enunciado.
 - **SQLite compartido en modo WAL (B):** barato, pero solo sirve en un mismo host y no resuelve la concurrencia de la aplicación.
 - **MariaDB (D):** equivalente a PostgreSQL; elegible si el enunciado la exige.
 - **Cambiar el motor sin tocar `synchronized`:** descartado; dejaría condiciones de carrera que solo aparecen con dos procesos.
 
 ## Consecuencias
 
-- Si se aprueba, se añade un contenedor de base de datos con credenciales gestionadas según ADR-018 y se vuelve necesaria una herramienta de migraciones.
-- El piloto necesita el daemon de Docker, que está desactivado a propósito; se arranca solo mientras se prueba.
-- Si no se aprueba, la limitación sigue vigente y debe quedar aceptada de forma explícita en el SAD.
+- Cada servicio corre en una sola copia con su archivo SQLite; no hay escalado horizontal ni se puede demostrar el requisito de varias instancias.
+- Las pruebas y Docker Compose siguen igual: no se agrega contenedor de base de datos ni herramienta de migraciones.
+- El riesgo R2 del SAD pasa a «aceptado»; los escenarios de calidad QS14 quedan como no cumplidos por decisión.
+- Si el profesor exige varias copias, se retoma el camino futuro de arriba (54–80 h) con el piloto en Auditoría.
