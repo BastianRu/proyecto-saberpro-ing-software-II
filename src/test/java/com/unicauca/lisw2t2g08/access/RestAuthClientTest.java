@@ -107,4 +107,22 @@ class RestAuthClientTest {
         server.stop(0);
         assertThrows(AuthServiceUnavailableException.class, () -> client.login("ana", "Clave123!"));
     }
+
+    @Test
+    void losRevisoresSonLosUsuariosActivosConRolRevisorEnOrdenAlfabetico() {
+        respond("/usuarios", 200, "[{\"login\":\"carla\",\"role\":\"REVISOR\",\"status\":\"ACTIVO\"},"
+                + "{\"login\":\"doc\",\"role\":\"DOCENTE\",\"status\":\"ACTIVO\"},"
+                + "{\"login\":\"beto\",\"role\":\"REVISOR\",\"status\":\"ACTIVO\"},"
+                + "{\"login\":\"dormido\",\"role\":\"REVISOR\",\"status\":\"INACTIVO\"}]");
+
+        assertEquals(java.util.List.of("beto", "carla"), client.reviewerLogins());
+    }
+
+    @Test
+    void siElListadoFallaSeAvisa() {
+        respond("/usuarios", 500, "{}");
+
+        assertThrows(IllegalStateException.class, () -> client.reviewerLogins());
+    }
 }
+

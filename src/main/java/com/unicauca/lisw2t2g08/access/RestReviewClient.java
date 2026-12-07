@@ -9,6 +9,7 @@ import java.util.List;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.unicauca.lisw2t2g08.domain.Assignment;
 import com.unicauca.lisw2t2g08.domain.CriterionRating;
 import com.unicauca.lisw2t2g08.domain.CurrentSession;
 import com.unicauca.lisw2t2g08.domain.Review;
@@ -36,6 +37,22 @@ public class RestReviewClient implements IReviewService {
     @Override
     public List<Review> list(ReviewStatus status) {
         return reviews(revision.get("/revisiones" + (status == null ? "" : "?status=" + status.name())));
+    }
+
+    @Override
+    public List<Review> listAssignedToMe(ReviewStatus status) {
+        return reviews(revision.get("/revisiones?assignedToMe=true" + (status == null ? "" : "&status=" + status.name())));
+    }
+
+    @Override
+    public Review assign(long reviewId, String reviewerLogin) {
+        ObjectNode body = revision.newObject();
+        body.put("reviewer", reviewerLogin);
+        RestJsonClient.Response response = revision.post("/revisiones/" + reviewId + "/asignaciones", body);
+        if (!response.is(201)) {
+            throw revision.errorFor(response);
+        }
+        return toReview(response.body());
     }
 
     @Override
@@ -95,11 +112,14 @@ public class RestReviewClient implements IReviewService {
         n.path("evaluation").forEach(c -> evaluation.add(new CriterionRating(c.path("criterion").asText(),
                 c.path("label").asText(), c.path("rating").asInt(), c.hasNonNull("observations")
                         ? c.get("observations").asText() : null)));
+        List<Assignment> assignments = new ArrayList<>();
+        n.path("assignments").forEach(a -> assignments.add(new Assignment(a.path("reviewer").asText(),
+                a.path("assignedBy").asText(), Instant.parse(a.path("assignedAt").asText()))));
         return new Review(n.path("id").asLong(), n.path("questionId").asText(), text(n, "requestedBy"),
                 instant(n, "requestedAt"), ReviewStatus.valueOf(n.path("status").asText()), text(n, "reviewer"),
                 instant(n, "startedAt"),
                 n.hasNonNull("decision") ? ReviewDecision.valueOf(n.get("decision").asText()) : null,
-                text(n, "observations"), instant(n, "completedAt"), evaluation);
+                text(n, "observations"), instant(n, "completedAt"), evaluation, assignments);
     }
 
     private static String text(JsonNode n, String field) {

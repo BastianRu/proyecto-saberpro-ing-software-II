@@ -17,6 +17,7 @@ import com.unicauca.lisw2t2g08.domain.Session;
 import com.unicauca.lisw2t2g08.service.AuthServiceUnavailableException;
 import com.unicauca.lisw2t2g08.service.AuthenticationException;
 import com.unicauca.lisw2t2g08.service.IAuthClient;
+import com.unicauca.lisw2t2g08.service.IReviewerDirectory;
 import com.unicauca.lisw2t2g08.service.InvalidPasswordException;
 import com.unicauca.lisw2t2g08.service.UserAlreadyExistsException;
 
@@ -25,7 +26,7 @@ import com.unicauca.lisw2t2g08.service.UserAlreadyExistsException;
 // Es la unica clase del cliente que sabe de HTTP y JSON para usuarios.
 
 
-public class RestAuthClient implements IAuthClient {
+public class RestAuthClient implements IAuthClient, IReviewerDirectory {
 
   private static final Duration TIMEOUT = Duration.ofSeconds(5);
 
@@ -83,6 +84,32 @@ public class RestAuthClient implements IAuthClient {
     };
   }
 
+
+  // GET /usuarios es el listado de usuarios de auth-service; de el se toman los revisores activos
+  @Override
+  public List<String> reviewerLogins() {
+    try {
+      HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + "/usuarios")).timeout(TIMEOUT).GET().build();
+      HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+      if (response.statusCode() != 200) {
+        throw unexpected(response);
+      }
+      List<String> logins = new ArrayList<>();
+      parse(response.body()).forEach(user -> {
+        if ("REVISOR".equals(user.path("role").asText()) && "ACTIVO".equals(user.path("status").asText())) {
+          logins.add(user.path("login").asText());
+        }
+      });
+      java.util.Collections.sort(logins);
+      return logins;
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new AuthServiceUnavailableException("Se interrumpió la conexión con el servicio de autenticación", e);
+    } catch (IOException e) {
+      throw new AuthServiceUnavailableException(
+              "No se pudo contactar el servicio de autenticación en " + baseUrl, e);
+    }
+  }
 
   private HttpResponse<String> post(String path, Map<String, String> body) {
     try {

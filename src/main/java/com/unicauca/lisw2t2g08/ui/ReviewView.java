@@ -7,13 +7,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import com.unicauca.lisw2t2g08.domain.Assignment;
 import com.unicauca.lisw2t2g08.domain.CriterionRating;
 import com.unicauca.lisw2t2g08.domain.Question;
 import com.unicauca.lisw2t2g08.domain.Review;
 import com.unicauca.lisw2t2g08.domain.ReviewDecision;
 import com.unicauca.lisw2t2g08.domain.ReviewFormat;
 import com.unicauca.lisw2t2g08.domain.ReviewStatus;
+import com.unicauca.lisw2t2g08.domain.Role;
+import com.unicauca.lisw2t2g08.domain.Session;
 import com.unicauca.lisw2t2g08.service.IReviewService;
+import com.unicauca.lisw2t2g08.service.IReviewerDirectory;
 
 import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
@@ -21,10 +25,11 @@ import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.ChoiceDialog;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
-import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
@@ -36,11 +41,13 @@ import javafx.stage.Stage;
 
 /**
  * Ventana de revision por pares (HU05): lista las revisiones, permite tomar una pendiente y emitir
- * el dictamen con el formato de evaluacion completo.
+ * el dictamen con el formato de evaluacion completo. El administrador asigna revisores (HU05.2) y
+ * cada revisor puede ver solo las revisiones que le asignaron.
  *
  * <p>Es una vista sin reglas: que rol puede revisar, que no se revise la propia pregunta y que el
  * formato este completo lo decide revision-service, y esta vista muestra su mensaje si rechaza la
- * operacion. El formulario se arma con los criterios y la escala que publica el servicio.
+ * operacion. El formulario se arma con los criterios y la escala que publica el servicio. Todas las
+ * llamadas al servicio corren en segundo plano ({@link Async}) para no congelar la ventana.
  */
 public class ReviewView {
 
@@ -50,22 +57,34 @@ public class ReviewView {
 
     private final Stage stage;
     private final IReviewService reviews;
+    private final IReviewerDirectory reviewers;
     private final QuestionController questions;
+
+    private Session currentUser;
+    private int pendingCalls;
+    private Long shownReviewId;
 
     private final TableView<Review> table = new TableView<>();
     private final ComboBox<String> statusFilter = new ComboBox<>();
     private final TextArea detailArea = new TextArea();
     private final Button takeButton = new Button("Tomar revisión");
     private final Button verdictButton = new Button("Emitir dictamen…");
+    private final Button assignButton = new Button("Asignar revisor…");
+    private final Button refreshButton = new Button("Actualizar");
+    private final CheckBox mineOnly = new CheckBox("Solo las asignadas a mí");
+    private final Label busyLabel = new Label();
 
     /**
      * @param stage     ventana donde se dibuja la vista.
      * @param reviews   casos de uso de revision (revision-service).
+     * @param reviewers directorio de revisores que se pueden asignar (auth-service).
      * @param questions controlador del banco, para mostrar la pregunta que se revisa.
      */
-    public ReviewView(Stage stage, IReviewService reviews, QuestionController questions) {
+    public ReviewView(Stage stage, IReviewService reviews, IReviewerDirectory reviewers,
+                      QuestionController questions) {
         this.stage = stage;
         this.reviews = reviews;
+        this.reviewers = reviewers;
         this.questions = questions;
         buildScene();
     }
@@ -74,14 +93,27 @@ public class ReviewView {
         return stage;
     }
 
-    /** Vuelve a consultar la lista con el filtro actual. */
+    /**
+     * Establece el usuario de la sesión: solo el administrador ve el botón de asignar revisores. Es solo
+     * comodidad de la interfaz; revision-service rechaza la asignación de cualquier otro rol.
+     *
+     * @param user usuario con sesión iniciada; null al cerrar sesión.
+     */
+    public void setCurrentUser(Session user) {
+        this.currentUser = user;
+        boolean admin = user != null && user.getRole() == Role.ADMINISTRADOR;
+        assignButton.setVisible(admin);
+        assignButton.setManaged(admin);
+    }
+
+    /** Vuelve a consultar la lista con el filtro actual, sin bloquear la ventana. */
     public void reload() {
-        try {
-            table.getItems().setAll(reviews.list(selectedStatus()));
+        ReviewStatus status = selectedStatus();
+        boolean mine = mineOnly.isSelected();
+        call(() -> mine ? reviews.listAssignedToMe(status) : reviews.list(status), list -> {
+            table.getItems().setAll(list);
             showDetail(null);
-        } catch (IllegalStateException | IllegalArgumentException e) {
-            showMessage(Alert.AlertType.ERROR, e.getMessage());
-        }
+        });
     }
 
     private void buildScene() {
@@ -94,18 +126,19 @@ public class ReviewView {
         statusFilter.setValue(ReviewStatus.PENDIENTE.getLabel());
         statusFilter.setOnAction(e -> reload());
 
-        Button refreshButton = new Button("Actualizar");
         refreshButton.setOnAction(e -> reload());
-        HBox top = new HBox(10, new Label("Estado:"), statusFilter, refreshButton);
+        mineOnly.setOnAction(e -> reload());
+        HBox top = new HBox(10, new Label("Estado:"), statusFilter, mineOnly, refreshButton, busyLabel);
         top.setPadding(new Insets(10));
 
-        table.getColumns().add(column("Id", 60, r -> String.valueOf(r.id())));
-        table.getColumns().add(column("Pregunta", 90, Review::questionId));
-        table.getColumns().add(column("Solicitada por", 120, Review::requestedBy));
-        table.getColumns().add(column("Fecha", 120, r -> format(r.requestedAt())));
-        table.getColumns().add(column("Estado", 100, r -> r.status().getLabel()));
-        table.getColumns().add(column("Revisor", 110, r -> nullToDash(r.reviewer())));
-        table.getColumns().add(column("Dictamen", 90, r -> r.decision() == null ? "-" : r.decision().getLabel()));
+        table.getColumns().add(Fx.<Review>column("Id", 50, r -> String.valueOf(r.id())));
+        table.getColumns().add(Fx.<Review>column("Pregunta", 80, Review::questionId));
+        table.getColumns().add(Fx.<Review>column("Solicitada por", 110, Review::requestedBy));
+        table.getColumns().add(Fx.<Review>column("Fecha", 110, r -> format(r.requestedAt())));
+        table.getColumns().add(Fx.<Review>column("Estado", 90, r -> r.status().getLabel()));
+        table.getColumns().add(Fx.<Review>column("Asignada a", 130, r -> assignedNames(r)));
+        table.getColumns().add(Fx.<Review>column("Revisor", 100, r -> nullToDash(r.reviewer())));
+        table.getColumns().add(Fx.<Review>column("Dictamen", 80, r -> r.decision() == null ? "-" : r.decision().getLabel()));
         table.setPrefHeight(220);
         table.getSelectionModel().selectedItemProperty().addListener((obs, old, selected) -> showDetail(selected));
 
@@ -115,9 +148,12 @@ public class ReviewView {
 
         takeButton.setOnAction(e -> take());
         verdictButton.setOnAction(e -> submitVerdict());
+        assignButton.setOnAction(e -> assign());
         takeButton.setDisable(true);
         verdictButton.setDisable(true);
-        HBox actions = new HBox(10, takeButton, verdictButton);
+        assignButton.setDisable(true);
+        setCurrentUser(currentUser); // oculta el botón hasta saber quién inició sesión
+        HBox actions = new HBox(10, takeButton, verdictButton, assignButton);
         actions.setPadding(new Insets(10, 0, 0, 0));
 
         VBox center = new VBox(8, table, new Label("Pregunta e historial de revisiones"), detailArea, actions);
@@ -126,7 +162,7 @@ public class ReviewView {
         BorderPane root = new BorderPane();
         root.setTop(top);
         root.setCenter(center);
-        stage.setScene(new Scene(root, 760, 640));
+        stage.setScene(new Scene(root, 860, 640));
     }
 
     // ---- acciones
@@ -136,12 +172,7 @@ public class ReviewView {
         if (selected == null) {
             return;
         }
-        try {
-            reviews.take(selected.id());
-            reload();
-        } catch (IllegalStateException | IllegalArgumentException e) {
-            showMessage(Alert.AlertType.ERROR, e.getMessage());
-        }
+        call(() -> reviews.take(selected.id()), taken -> reload());
     }
 
     private void submitVerdict() {
@@ -149,17 +180,42 @@ public class ReviewView {
         if (selected == null) {
             return;
         }
-        try {
-            ReviewFormat format = reviews.format();
+        // Primero se pide el formato al servicio; el formulario se arma y se muestra ya en el hilo de la interfaz
+        call(reviews::format, format -> {
             VerdictForm form = askVerdict(selected, format);
             if (form == null) {
                 return; // el revisor cancelo
             }
-            reviews.submitVerdict(selected.id(), form.decision(), form.observations(), form.ratings());
-            reload();
-        } catch (IllegalStateException | IllegalArgumentException e) {
-            showMessage(Alert.AlertType.ERROR, e.getMessage());
+            call(() -> reviews.submitVerdict(selected.id(), form.decision(), form.observations(), form.ratings()),
+                    done -> reload());
+        });
+    }
+
+    /**
+     * Asignación de un revisor a la revisión elegida (HU05.2). La lista de candidatos sale de
+     * auth-service (solo REVISOR activos) y se excluye a quienes ya están asignados; quién puede asignar y
+     * que el revisor no sea quien envió la pregunta lo decide revision-service.
+     */
+    private void assign() {
+        Review selected = table.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            return;
         }
+        call(reviewers::reviewerLogins, logins -> {
+            List<String> candidates = new ArrayList<>(logins);
+            candidates.removeIf(selected::isAssignedTo);
+            if (candidates.isEmpty()) {
+                showMessage(Alert.AlertType.INFORMATION, "No hay más revisores activos para asignar a esta revisión.");
+                return;
+            }
+            ChoiceDialog<String> dialog = new ChoiceDialog<>(candidates.get(0), candidates);
+            dialog.initOwner(stage);
+            dialog.setTitle("Asignar revisor");
+            dialog.setHeaderText("Revisión " + selected.id() + " (pregunta " + selected.questionId() + ")");
+            dialog.setContentText("Revisor:");
+            dialog.showAndWait().ifPresent(login ->
+                    call(() -> reviews.assign(selected.id(), login), assigned -> reload()));
+        });
     }
 
     /** Lo que el revisor diligencio en el dialogo. */
@@ -266,22 +322,42 @@ public class ReviewView {
         boolean inProgress = selected != null && selected.status() == ReviewStatus.EN_CURSO;
         takeButton.setDisable(!pending);
         verdictButton.setDisable(!inProgress);
+        assignButton.setDisable(!pending);
+        shownReviewId = selected == null ? null : selected.id();
         if (selected == null) {
             detailArea.clear();
             return;
         }
+        detailArea.setText("Consultando…");
+        String questionId = selected.questionId();
+        long reviewId = selected.id();
+        // La pregunta y el historial se consultan fuera del hilo de la interfaz; si mientras tanto se eligió
+        // otra revisión, la respuesta tardía se descarta para no pisar el detalle vigente.
+        Async.run(() -> detailOf(questionId), text -> {
+            if (shownReviewId != null && shownReviewId == reviewId) {
+                detailArea.setText(text);
+                detailArea.positionCaret(0);
+            }
+        }, failure -> {
+            if (shownReviewId != null && shownReviewId == reviewId) {
+                detailArea.setText("No se pudo consultar el detalle: " + Async.messageOf(failure));
+            }
+        });
+    }
+
+    // Corre fuera del hilo de la interfaz: arma el texto con la pregunta y su historial de revisiones
+    private String detailOf(String questionId) {
         StringBuilder text = new StringBuilder();
-        appendQuestion(text, selected.questionId());
+        appendQuestion(text, questionId);
         text.append(System.lineSeparator()).append("HISTORIAL DE REVISIONES").append(System.lineSeparator());
         try {
-            for (Review review : reviews.historyOf(selected.questionId())) {
+            for (Review review : reviews.historyOf(questionId)) {
                 appendReview(text, review);
             }
         } catch (IllegalStateException | IllegalArgumentException e) {
             text.append("No se pudo consultar el historial: ").append(e.getMessage());
         }
-        detailArea.setText(text.toString());
-        detailArea.positionCaret(0);
+        return text.toString();
     }
 
     private void appendQuestion(StringBuilder text, String questionId) {
@@ -318,6 +394,10 @@ public class ReviewView {
             text.append(" - ").append(review.decision().getLabel());
         }
         text.append(System.lineSeparator());
+        for (Assignment assignment : review.assignments()) {
+            text.append("    Asignada a ").append(assignment.reviewer()).append(" por ").append(assignment.assignedBy())
+                    .append(" (").append(format(assignment.assignedAt())).append(")").append(System.lineSeparator());
+        }
         for (CriterionRating rating : review.evaluation()) {
             text.append("    ").append(rating.label()).append(": ").append(rating.rating());
             if (rating.observations() != null) {
@@ -342,12 +422,34 @@ public class ReviewView {
         return null; // "Todas"
     }
 
-    private static TableColumn<Review, String> column(String title, double width,
-                                                      java.util.function.Function<Review, String> value) {
-        TableColumn<Review, String> column = new TableColumn<>(title);
-        column.setPrefWidth(width);
-        column.setCellValueFactory(cell -> new javafx.beans.property.SimpleStringProperty(value.apply(cell.getValue())));
-        return column;
+    private static String assignedNames(Review review) {
+        return review.assignments().isEmpty() ? "-"
+                : review.assignments().stream().map(Assignment::reviewer).collect(java.util.stream.Collectors.joining(", "));
+    }
+
+    /**
+     * Ejecuta una llamada al servicio en segundo plano. Mientras haya llamadas en curso se bloquean las
+     * acciones de la lista y se avisa; un error del servicio se muestra con su mensaje.
+     */
+    private <T> void call(java.util.concurrent.Callable<T> work, java.util.function.Consumer<T> onSuccess) {
+        setBusy(true);
+        Async.run(work, result -> {
+            setBusy(false);
+            onSuccess.accept(result);
+        }, failure -> {
+            setBusy(false);
+            showMessage(Alert.AlertType.ERROR, Async.messageOf(failure));
+        });
+    }
+
+    private void setBusy(boolean busy) {
+        pendingCalls += busy ? 1 : -1;
+        boolean working = pendingCalls > 0;
+        table.setDisable(working);
+        refreshButton.setDisable(working);
+        statusFilter.setDisable(working);
+        mineOnly.setDisable(working);
+        busyLabel.setText(working ? "Consultando…" : "");
     }
 
     private static String format(Instant instant) {

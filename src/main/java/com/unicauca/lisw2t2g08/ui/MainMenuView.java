@@ -56,6 +56,29 @@ public class MainMenuView {
       layout.getChildren().add(optionButton);
     }
 
+    if (user.getRole() == Role.ESTUDIANTE) {
+      Button simulacrosButton = new Button("Simulacros");
+      simulacrosButton.setOnAction(e -> {
+        questionBank.setCurrentUser(user);
+        guarded(questionBank::showSimulacros);
+      });
+      Button statisticsButton = new Button("Mis estadísticas");
+      statisticsButton.setOnAction(e -> {
+        questionBank.setCurrentUser(user);
+        guarded(questionBank::showStatistics);
+      });
+      layout.getChildren().addAll(simulacrosButton, statisticsButton);
+    }
+
+    if (canSeeReports(user.getRole())) {
+      Button reportsButton = new Button("Reportes de desempeño");
+      reportsButton.setOnAction(e -> {
+        questionBank.setCurrentUser(user);
+        guarded(questionBank::showReports);
+      });
+      layout.getChildren().add(reportsButton);
+    }
+
 
     if (canManageQuestions(user.getRole())) {
       Button questionBankButton = new Button("Banco de preguntas");
@@ -85,7 +108,7 @@ public class MainMenuView {
     });
     layout.getChildren().add(logoutButton);
 
-    return new Scene(layout, 400, 300);
+    return new Scene(layout, 400, 380);
   }
 
   // Abrir una ventana consulta los servicios; si alguno no responde se avisa en vez de dejar el error sin atender
@@ -105,6 +128,11 @@ public class MainMenuView {
     return role == Role.ADMINISTRADOR || role == Role.REVISOR;
   }
 
+  // Roles que consultan los reportes de desempeño de los estudiantes (los mismos que acepta simulacro-service)
+  private boolean canSeeReports(Role role) {
+    return role == Role.ADMINISTRADOR || role == Role.DOCENTE;
+  }
+
   // Roles que gestionan el estado de las preguntas del banco
   private boolean canManageQuestions(Role role) {
     return role == Role.ADMINISTRADOR || role == Role.AUTOR_PREGUNTAS || role == Role.REVISOR;
@@ -113,7 +141,7 @@ public class MainMenuView {
   private List<String> optionsForRole(Role role) {
         switch (role) {
             case ADMINISTRADOR:
-                return List.of("Gestionar usuarios", "Ver reportes", "Configuración del sistema");
+                return List.of("Gestionar usuarios", "Configuración del sistema");
             case AUTOR_PREGUNTAS:
                 return List.of("Crear pregunta", "Mis preguntas");
             case REVISOR:
@@ -121,7 +149,7 @@ public class MainMenuView {
             case DOCENTE:
                 return List.of("Mis cursos", "Generar examen");
             case ESTUDIANTE:
-                return List.of("Mis exámenes disponibles", "Mi historial");
+                return List.of();
             default:
                 return List.of();
         }

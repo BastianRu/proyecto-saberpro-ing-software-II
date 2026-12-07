@@ -167,4 +167,72 @@ class RestReviewClientTest {
         assertThrows(IllegalStateException.class, () -> client.list(null));
         assertTrue(server.requests().isEmpty());
     }
+
+    // ---- HU05.2: asignar revisores
+
+    private static final String ASSIGNED = """
+            {"id":7,"questionId":"P-001","requestedBy":"ana","requestedAt":"2026-12-06T10:00:00Z","status":"PENDIENTE",
+             "assignments":[{"reviewer":"beto","assignedBy":"admin","assignedAt":"2026-12-06T10:05:00Z"},
+                            {"reviewer":"carla","assignedBy":"admin","assignedAt":"2026-12-06T10:06:00Z"}]}""";
+
+    @Test
+    void lasAsignacionesSeTraducenConQuienYCuando() {
+        server.reply("GET", "/revisiones?status=PENDIENTE", 200, "[" + ASSIGNED + "]");
+
+        Review r = client.list(ReviewStatus.PENDIENTE).get(0);
+
+        assertEquals(2, r.assignments().size());
+        assertEquals(new com.unicauca.lisw2t2g08.domain.Assignment("beto", "admin", Instant.parse("2026-12-06T10:05:00Z")),
+                r.assignments().get(0));
+        assertTrue(r.isAssignedTo("carla"));
+        assertFalse(r.isAssignedTo("ana"));
+    }
+
+    @Test
+    void unaRevisionSinAsignacionesTraeUnaListaVacia() {
+        server.reply("GET", "/revisiones?status=PENDIENTE", 200, "[" + PENDING + "]");
+
+        assertTrue(client.list(ReviewStatus.PENDIENTE).get(0).assignments().isEmpty());
+    }
+
+    @Test
+    void asignarEnviaElRevisorYDevuelveLaRevisionConSusAsignaciones() throws Exception {
+        server.reply("POST", "/revisiones/7/asignaciones", 201, ASSIGNED);
+        session.set(new Session("admin", Role.ADMINISTRADOR, "tok.admin"));
+
+        Review r = client.assign(7, "beto");
+
+        assertEquals("Bearer tok.admin", server.last().authorization());
+        assertEquals("beto", json.readTree(server.last().body()).path("reviewer").asText());
+        assertEquals(2, r.assignments().size());
+    }
+
+    @Test
+    void asignarAQuienNoEsRevisorSeRechazaConElMensajeDelServicio() {
+        server.reply("POST", "/revisiones/7/asignaciones", 400,
+                "{\"message\":\"Solo se pueden asignar personas con rol REVISOR (doc es DOCENTE)\"}");
+
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> client.assign(7, "doc"));
+
+        assertEquals("Solo se pueden asignar personas con rol REVISOR (doc es DOCENTE)", e.getMessage());
+    }
+
+    @Test
+    void siNoEsAdministradorElServicioResponde403() {
+        server.reply("POST", "/revisiones/7/asignaciones", 403, "{\"message\":\"Solo un ADMINISTRADOR puede asignar revisores\"}");
+
+        assertEquals("Solo un ADMINISTRADOR puede asignar revisores",
+                assertThrows(IllegalStateException.class, () -> client.assign(7, "beto")).getMessage());
+    }
+
+    @Test
+    void lasRevisionesAsignadasAMiPidenElFiltroAssignedToMe() {
+        server.reply("GET", "/revisiones?assignedToMe=true&status=PENDIENTE", 200, "[" + ASSIGNED + "]");
+        server.reply("GET", "/revisiones?assignedToMe=true", 200, "[]");
+
+        assertEquals(1, client.listAssignedToMe(ReviewStatus.PENDIENTE).size());
+        assertEquals(0, client.listAssignedToMe(null).size());
+        assertEquals("/revisiones?assignedToMe=true", server.last().pathAndQuery());
+    }
 }
+

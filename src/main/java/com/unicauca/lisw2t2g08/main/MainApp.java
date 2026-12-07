@@ -2,8 +2,11 @@ package com.unicauca.lisw2t2g08.main;
 
 import com.unicauca.lisw2t2g08.access.RestAuthClient;
 import com.unicauca.lisw2t2g08.access.RestQuestionService;
+import com.unicauca.lisw2t2g08.access.RestPerformanceClient;
 import com.unicauca.lisw2t2g08.access.RestReviewClient;
+import com.unicauca.lisw2t2g08.access.RestSimulacroClient;
 import com.unicauca.lisw2t2g08.domain.CurrentSession;
+import com.unicauca.lisw2t2g08.service.ClientServices;
 import com.unicauca.lisw2t2g08.service.IAuthClient;
 import com.unicauca.lisw2t2g08.service.IReviewService;
 import com.unicauca.lisw2t2g08.ui.LoginView;
@@ -17,7 +20,7 @@ import javafx.stage.Stage;
 // Punto de partida de la app. Es el unico lugar que conoce las direcciones de los servicios.
 //
 // Direcciones por defecto (las de docker-compose.yml con los puertos publicados); cada una se puede
-// cambiar al arrancar con -Dauth.url, -Dbanco.url, -Drevision.url o -Dauditoria.url.
+// cambiar al arrancar con -Dauth.url, -Dbanco.url, -Drevision.url, -Dauditoria.url o -Dsimulacro.url.
 
 public class MainApp extends Application {
 
@@ -27,7 +30,7 @@ public class MainApp extends Application {
         CurrentSession session = new CurrentSession();
 
         // Usuarios y autenticacion viven en auth-service
-        IAuthClient authClient = new RestAuthClient(System.getProperty("auth.url", "http://localhost:8081"));
+        RestAuthClient authClient = new RestAuthClient(System.getProperty("auth.url", "http://localhost:8081"));
 
         // Preguntas en banco-service e historial en auditoria-service. RestQuestionService es el modelo del
         // MVC y el sujeto observable; se usa el tipo concreto solo aqui para registrar observadores.
@@ -40,8 +43,17 @@ public class MainApp extends Application {
         IReviewService reviews = new RestReviewClient(
                 System.getProperty("revision.url", "http://localhost:8083"), session);
 
+        // Simulacros, estadisticas y reportes en simulacro-service
+        String simulacroUrl = System.getProperty("simulacro.url", "http://localhost:8085");
+
+        // RestAuthClient tambien es el directorio de revisores que el administrador usa para asignar
+        ClientServices services = new ClientServices(reviews,
+                new RestSimulacroClient(simulacroUrl, session),
+                new RestPerformanceClient(simulacroUrl, session),
+                authClient);
+
         QuestionBankWindows questionBank =
-                new QuestionBankWindows(questionController, questionService, reviews, session);
+                new QuestionBankWindows(questionController, questionService, services, session);
 
         primaryStage.setTitle("Aplicación de Banco de Preguntas");
         LoginView loginView = new LoginView(primaryStage, authClient, questionBank);

@@ -24,6 +24,25 @@ public interface IReviewService {
      */
     List<Review> list(ReviewStatus status);
 
+    /**
+     * HU05.2: cada revisor ve las revisiones que tiene asignadas.
+     *
+     * @param status filtro por estado; {@code null} trae todas.
+     * @return las revisiones en las que el usuario autenticado esta asignado.
+     */
+    List<Review> listAssignedToMe(ReviewStatus status);
+
+    /**
+     * HU05.2: el administrador asigna un revisor a una revision pendiente. El servicio comprueba que
+     * quien asigna sea administrador, que el asignado exista, este activo y sea REVISOR, y que no sea
+     * quien envio la pregunta.
+     *
+     * @param reviewId      identificador de la revision.
+     * @param reviewerLogin login del revisor a asignar.
+     * @return la revision con sus asignaciones actualizadas.
+     */
+    Review assign(long reviewId, String reviewerLogin);
+
     /** @return criterios y escala del formato de evaluacion que hay que diligenciar para dictaminar. */
     ReviewFormat format();
 
