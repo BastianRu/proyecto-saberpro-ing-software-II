@@ -139,4 +139,78 @@ class ReviewTest {
         assertNull(pending().getEvaluation());
         assertNull(inProgress().getEvaluation());
     }
+
+    // ---- HU05.2: asignar revisores
+
+    @Test
+    void unaRevisionNuevaNoTieneRevisoresAsignados() {
+        assertEquals(java.util.List.of(), pending().getAssignments());
+    }
+
+    @Test
+    void seAsignaVariosRevisoresConQuienLosAsignoYCuando() {
+        Review review = pending();
+
+        review.assign("beto", "admin", T0);
+        review.assign("carla", "admin", T0.plusSeconds(5));
+
+        assertEquals(java.util.List.of("beto", "carla"),
+                review.getAssignments().stream().map(Assignment::reviewer).toList());
+        assertEquals(new Assignment("carla", "admin", T0.plusSeconds(5)), review.getAssignments().get(1));
+    }
+
+    @Test
+    void noSeAsignaComoRevisorAQuienEnvioLaPregunta() {
+        assertThrows(IllegalArgumentException.class, () -> pending().assign("ana", "admin", T0));
+    }
+
+    @Test
+    void noSeAsignaDosVecesAlMismoRevisor() {
+        Review review = pending();
+        review.assign("beto", "admin", T0);
+
+        assertThrows(InvalidReviewOperationException.class, () -> review.assign("beto", "admin", T0));
+    }
+
+    @Test
+    void soloSeAsignaEnUnaRevisionPendiente() {
+        assertThrows(InvalidReviewOperationException.class, () -> inProgress().assign("carla", "admin", T0));
+    }
+
+    @Test
+    void sinRevisorEnBlancoNiNulo() {
+        assertThrows(IllegalArgumentException.class, () -> pending().assign(" ", "admin", T0));
+        assertThrows(IllegalArgumentException.class, () -> pending().assign(null, "admin", T0));
+    }
+
+    @Test
+    void conRevisoresAsignadosSoloEllosPuedenTomarla() {
+        Review review = pending();
+        review.assign("beto", "admin", T0);
+
+        assertThrows(ForbiddenOperationException.class, () -> review.take("carla", T0));
+        review.take("beto", T0);
+
+        assertEquals("beto", review.getReviewer());
+    }
+
+    @Test
+    void conVariosAsignadosCualquieraDeEllosPuedeTomarla() {
+        Review review = pending();
+        review.assign("beto", "admin", T0);
+        review.assign("carla", "admin", T0);
+
+        review.take("carla", T0);
+
+        assertEquals("carla", review.getReviewer());
+    }
+
+    @Test
+    void sinAsignadosLaPuedeTomarCualquierRevisor() {
+        Review review = pending();
+
+        review.take("carla", T0);
+
+        assertEquals("carla", review.getReviewer());
+    }
 }

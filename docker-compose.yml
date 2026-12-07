@@ -61,6 +61,7 @@ services:
     environment:
       REVISION_DB_URL: jdbc:sqlite:/app/data/revision.db
       REVISION_BANCO_URL: http://banco-service:8082
+      REVISION_AUTH_URL: http://auth-service:8081
       AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:?Defina AUTH_TOKEN_SECRET en .env (ver .env.example)}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
@@ -74,6 +75,8 @@ services:
       rabbitmq:
         condition: service_healthy
       banco-service:
+        condition: service_started
+      auth-service:
         condition: service_started
 
   auditoria-service:

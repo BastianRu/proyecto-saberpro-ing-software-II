@@ -130,4 +130,56 @@ class SQLiteReviewRepositoryTest {
             assertEquals("EN_CURSO", rs.getString(1), "la transacción debe revertir el cambio de estado");
         }
     }
+
+    // ---- HU05.2: asignaciones
+
+    @Test
+    void lasAsignacionesSeGuardanYSeRecuperanConQuienYCuando() {
+        Review review = Review.pending("P-010", "ana", T0);
+        repository.createFromEvent("a1", review);
+        review.assign("beto", "admin", T0.plusSeconds(1));
+        review.assign("carla", "admin", T0.plusSeconds(2));
+
+        repository.update(review);
+
+        Review loaded = repository.findById(review.getId()).orElseThrow();
+        assertEquals(review.getAssignments(), loaded.getAssignments());
+        assertEquals("admin", loaded.getAssignments().get(0).assignedBy());
+    }
+
+    @Test
+    void guardarDeNuevoNoDuplicaNiCambiaLasAsignacionesYaGuardadas() {
+        Review review = Review.pending("P-011", "ana", T0);
+        repository.createFromEvent("a2", review);
+        review.assign("beto", "admin", T0);
+        repository.update(review);
+
+        repository.update(review);
+        repository.update(review);
+
+        assertEquals(1, repository.findById(review.getId()).orElseThrow().getAssignments().size());
+    }
+
+    @Test
+    void sePuedeBuscarPorRevisorAsignadoYFiltrarPorEstado() {
+        Review r1 = Review.pending("P-012", "ana", T0);
+        Review r2 = Review.pending("P-013", "ana", T0.plusSeconds(1));
+        Review r3 = Review.pending("P-014", "ana", T0.plusSeconds(2));
+        repository.createFromEvent("a3", r1);
+        repository.createFromEvent("a4", r2);
+        repository.createFromEvent("a5", r3);
+        r1.assign("beto", "admin", T0);
+        r2.assign("beto", "admin", T0);
+        r3.assign("carla", "admin", T0);
+        r2.take("beto", T0);
+        repository.update(r1);
+        repository.update(r2);
+        repository.update(r3);
+
+        assertEquals(java.util.List.of("P-012", "P-013"),
+                repository.findByAssignee("beto", null).stream().map(Review::getQuestionId).toList());
+        assertEquals(java.util.List.of("P-012"),
+                repository.findByAssignee("beto", ReviewStatus.PENDIENTE).stream().map(Review::getQuestionId).toList());
+        assertEquals(java.util.List.of(), repository.findByAssignee("nadie", null));
+    }
 }

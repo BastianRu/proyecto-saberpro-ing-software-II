@@ -35,17 +35,22 @@ class ReviewServiceTest {
 
     private Connection connection;
     private FakeBancoClient banco;
+    private FakeUserDirectory users;
     private ReviewService service;
 
     private final AuthenticatedUser beto = new AuthenticatedUser("beto", "REVISOR", "token-beto");
     private final AuthenticatedUser ana = new AuthenticatedUser("ana", "REVISOR", "token-ana");
+    private final AuthenticatedUser carla = new AuthenticatedUser("carla", "REVISOR", "token-carla");
     private final AuthenticatedUser docente = new AuthenticatedUser("doc", "DOCENTE", "token-doc");
+    private final AuthenticatedUser admin = new AuthenticatedUser("admin", "ADMINISTRADOR", "token-admin");
 
     @BeforeEach
     void setUp() throws Exception {
         connection = new ReviewConfig().connection("jdbc:sqlite::memory:");
         banco = new FakeBancoClient();
-        service = new ReviewService(new SQLiteReviewRepository(connection), banco,
+        users = new FakeUserDirectory().add("beto", "REVISOR", true).add("ana", "REVISOR", true)
+                .add("carla", "REVISOR", true).add("doc", "DOCENTE", true).add("dormido", "REVISOR", false);
+        service = new ReviewService(new SQLiteReviewRepository(connection), banco, users,
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -248,5 +253,122 @@ class ReviewServiceTest {
 
         assertEquals(ReviewStatus.COMPLETADA, done.getStatus());
         assertEquals(Evaluations.uniform(5), service.get(review.getId()).getEvaluation());
+    }
+
+    // ---- HU05.2: asignar revisores
+
+    @Test
+    void elAdministradorAsignaUnRevisorYQuedaQuienLoAsignoYCuando() {
+        Review review = submitted("P-300");
+
+        Review assigned = service.assign(review.getId(), "beto", admin);
+
+        assertEquals(1, assigned.getAssignments().size());
+        assertEquals("beto", assigned.getAssignments().get(0).reviewer());
+        assertEquals("admin", assigned.getAssignments().get(0).assignedBy());
+        assertEquals(NOW, assigned.getAssignments().get(0).assignedAt());
+        assertEquals(assigned.getAssignments(), service.get(review.getId()).getAssignments(), "debe quedar guardado");
+    }
+
+    @Test
+    void unaRevisionPuedeTenerMasDeUnRevisorAsignado() {
+        Review review = submitted("P-301");
+
+        service.assign(review.getId(), "beto", admin);
+        service.assign(review.getId(), "carla", admin);
+
+        assertEquals(2, service.get(review.getId()).getAssignments().size());
+    }
+
+    @Test
+    void soloElAdministradorAsigna() {
+        Review review = submitted("P-302");
+
+        for (AuthenticatedUser user : new AuthenticatedUser[] {beto, ana, docente}) {
+            assertThrows(ForbiddenOperationException.class, () -> service.assign(review.getId(), "carla", user),
+                    user.role());
+        }
+        assertEquals(0, service.get(review.getId()).getAssignments().size());
+    }
+
+    @Test
+    void soloSeAsignanPersonasConRolRevisor() {
+        Review review = submitted("P-303");
+
+        assertThrows(IllegalArgumentException.class, () -> service.assign(review.getId(), "doc", admin));
+        assertEquals(0, service.get(review.getId()).getAssignments().size());
+    }
+
+    @Test
+    void unUsuarioQueNoExisteNoSePuedeAsignar() {
+        Review review = submitted("P-304");
+
+        assertThrows(IllegalArgumentException.class, () -> service.assign(review.getId(), "fantasma", admin));
+    }
+
+    @Test
+    void unRevisorInactivoNoSePuedeAsignar() {
+        Review review = submitted("P-305");
+
+        assertThrows(IllegalArgumentException.class, () -> service.assign(review.getId(), "dormido", admin));
+    }
+
+    @Test
+    void noSeAsignaComoRevisorAQuienEnvioLaPregunta() {
+        Review review = submitted("P-306"); // la envió ana
+
+        assertThrows(IllegalArgumentException.class, () -> service.assign(review.getId(), "ana", admin));
+        assertEquals(0, service.get(review.getId()).getAssignments().size());
+    }
+
+    @Test
+    void asignarDosVecesAlMismoRevisorEsUnConflicto() {
+        Review review = submitted("P-307");
+        service.assign(review.getId(), "beto", admin);
+
+        assertThrows(InvalidReviewOperationException.class, () -> service.assign(review.getId(), "beto", admin));
+    }
+
+    @Test
+    void noSeAsignaEnUnaRevisionQueYaNoEstaPendiente() {
+        Review review = submitted("P-308");
+        service.take(review.getId(), beto);
+
+        assertThrows(InvalidReviewOperationException.class, () -> service.assign(review.getId(), "carla", admin));
+    }
+
+    @Test
+    void siElDirectorioDeUsuariosNoRespondeNoSeAsignaNada() {
+        Review review = submitted("P-309");
+        users.failWith = new UserDirectoryUnavailableException("sin auth", null);
+
+        assertThrows(UserDirectoryUnavailableException.class, () -> service.assign(review.getId(), "beto", admin));
+        assertEquals(0, service.get(review.getId()).getAssignments().size());
+    }
+
+    @Test
+    void conRevisoresAsignadosSoloEllosTomanLaRevision() {
+        Review review = submitted("P-310");
+        service.assign(review.getId(), "beto", admin);
+
+        assertThrows(ForbiddenOperationException.class, () -> service.take(review.getId(), carla));
+        assertTrue(banco.calls.isEmpty(), "un rechazo local no debe llegar al Banco");
+        assertEquals(ReviewStatus.EN_CURSO, service.take(review.getId(), beto).getStatus());
+    }
+
+    @Test
+    void cadaRevisorVeSoloLasRevisionesQueTieneAsignadas() {
+        Review r1 = submitted("P-311");
+        Review r2 = submitted("P-312");
+        submitted("P-313");
+        service.assign(r1.getId(), "beto", admin);
+        service.assign(r2.getId(), "beto", admin);
+        service.assign(r2.getId(), "carla", admin);
+
+        assertEquals(2, service.listAssignedTo("beto", null).size());
+        assertEquals(1, service.listAssignedTo("carla", null).size());
+        assertEquals(0, service.listAssignedTo("doc", null).size());
+        assertEquals(2, service.listAssignedTo("beto", ReviewStatus.PENDIENTE).size());
+        assertEquals(0, service.listAssignedTo("beto", ReviewStatus.COMPLETADA).size());
     }
 }

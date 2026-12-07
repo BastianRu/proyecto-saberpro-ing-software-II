@@ -30,6 +30,9 @@ import com.unicauca.lisw2t2g08.revision.application.port.in.QuestionStateMessage
 import com.unicauca.lisw2t2g08.revision.domain.Evaluations;
 import com.unicauca.lisw2t2g08.revision.application.BancoRejectedException;
 import com.unicauca.lisw2t2g08.revision.application.FakeBancoClient;
+import com.unicauca.lisw2t2g08.revision.application.FakeUserDirectory;
+import com.unicauca.lisw2t2g08.revision.application.UserDirectoryUnavailableException;
+import com.unicauca.lisw2t2g08.revision.application.port.out.IUserDirectory;
 import com.unicauca.lisw2t2g08.revision.application.port.out.IBancoClient;
 import com.unicauca.lisw2t2g08.revision.application.ReviewService;
 
@@ -49,6 +52,12 @@ class ReviewControllerTest {
         FakeBancoClient fakeBanco() {
             return new FakeBancoClient();
         }
+
+        @Bean
+        @Primary
+        FakeUserDirectory fakeUsers() {
+            return new FakeUserDirectory();
+        }
     }
 
     @Autowired
@@ -57,6 +66,8 @@ class ReviewControllerTest {
     private ReviewService service;
     @Autowired
     private FakeBancoClient banco;
+    @Autowired
+    private FakeUserDirectory users;
 
     private static int sequence = 0;
 
@@ -64,6 +75,9 @@ class ReviewControllerTest {
     void reset() {
         banco.calls.clear();
         banco.failWith = null;
+        users.clear();
+        users.add("beto", "REVISOR", true).add("carla", "REVISOR", true).add("ana", "REVISOR", true)
+                .add("doc", "DOCENTE", true).add("dormido", "REVISOR", false);
     }
 
     private static String bearer(String login, String role) throws Exception {
@@ -295,5 +309,149 @@ class ReviewControllerTest {
     @Test
     void sinTokenElFormatoTambienEs401() throws Exception {
         mvc.perform(get("/revisiones/formato")).andExpect(status().isUnauthorized());
+    }
+
+    // ---- HU05.2: asignar revisores
+
+    private org.springframework.test.web.servlet.ResultActions assign(long id, String who, String asLogin, String asRole)
+            throws Exception {
+        return mvc.perform(post("/revisiones/" + id + "/asignaciones").header("Authorization", bearer(asLogin, asRole))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reviewer\":\"" + who + "\"}"));
+    }
+
+    @Test
+    void elAdministradorAsignaUnRevisorYLaRespuestaDiceQuienYCuando() throws Exception {
+        long id = pendingReview("H52-00");
+
+        assign(id, "beto", "admin", "ADMINISTRADOR")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.assignments.length()").value(1))
+                .andExpect(jsonPath("$.assignments[0].reviewer").value("beto"))
+                .andExpect(jsonPath("$.assignments[0].assignedBy").value("admin"))
+                .andExpect(jsonPath("$.assignments[0].assignedAt").exists());
+    }
+
+    @Test
+    void unaRevisionPuedeTenerVariosRevisoresAsignados() throws Exception {
+        long id = pendingReview("H52-01");
+
+        assign(id, "beto", "admin", "ADMINISTRADOR").andExpect(status().isCreated());
+        assign(id, "carla", "admin", "ADMINISTRADOR").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.assignments.length()").value(2));
+    }
+
+    @Test
+    void soloElAdministradorAsignaEs403ParaLosDemasRoles() throws Exception {
+        long id = pendingReview("H52-02");
+
+        for (String role : new String[] {"REVISOR", "DOCENTE", "AUTOR_PREGUNTAS", "ESTUDIANTE"}) {
+            assign(id, "beto", "otro", role).andExpect(status().isForbidden());
+        }
+        mvc.perform(get("/revisiones/" + id).header("Authorization", bearer("beto", "REVISOR")))
+                .andExpect(jsonPath("$.assignments.length()").value(0));
+    }
+
+    @Test
+    void sinTokenNoSeAsignaEs401() throws Exception {
+        long id = pendingReview("H52-03");
+        mvc.perform(post("/revisiones/" + id + "/asignaciones").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reviewer\":\"beto\"}")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void soloSeAsignanRevisoresEs400ConElMotivo() throws Exception {
+        long id = pendingReview("H52-04");
+
+        assign(id, "doc", "admin", "ADMINISTRADOR").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("REVISOR")));
+        assign(id, "fantasma", "admin", "ADMINISTRADOR").andExpect(status().isBadRequest());
+        assign(id, "dormido", "admin", "ADMINISTRADOR").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void noSeAsignaAQuienEnvioLaPreguntaEs400() throws Exception {
+        long id = pendingReview("H52-05"); // la envió ana
+
+        assign(id, "ana", "admin", "ADMINISTRADOR").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void asignarDosVecesAlMismoRevisorEs409() throws Exception {
+        long id = pendingReview("H52-06");
+        assign(id, "beto", "admin", "ADMINISTRADOR").andExpect(status().isCreated());
+
+        assign(id, "beto", "admin", "ADMINISTRADOR").andExpect(status().isConflict());
+    }
+
+    @Test
+    void asignarEnUnaRevisionYaTomadaEs409() throws Exception {
+        long id = pendingReview("H52-07");
+        mvc.perform(post("/revisiones/" + id + "/tomar").header("Authorization", bearer("beto", "REVISOR")))
+                .andExpect(status().isOk());
+
+        assign(id, "carla", "admin", "ADMINISTRADOR").andExpect(status().isConflict());
+    }
+
+    @Test
+    void asignarEnUnaRevisionInexistenteEs404() throws Exception {
+        assign(99999, "beto", "admin", "ADMINISTRADOR").andExpect(status().isNotFound());
+    }
+
+    @Test
+    void sinCuerpoValidoEs400() throws Exception {
+        long id = pendingReview("H52-08");
+        mvc.perform(post("/revisiones/" + id + "/asignaciones").header("Authorization", bearer("admin", "ADMINISTRADOR"))
+                .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void siAuthNoRespondeEs503YNoSeAsignaNada() throws Exception {
+        long id = pendingReview("H52-09");
+        users.failWith = new UserDirectoryUnavailableException("No se pudo contactar el servicio de usuarios", null);
+
+        assign(id, "beto", "admin", "ADMINISTRADOR").andExpect(status().isServiceUnavailable());
+        users.failWith = null;
+        mvc.perform(get("/revisiones/" + id).header("Authorization", bearer("beto", "REVISOR")))
+                .andExpect(jsonPath("$.assignments.length()").value(0));
+    }
+
+    @Test
+    void conRevisoresAsignadosSoloEllosPuedenTomarla() throws Exception {
+        long id = pendingReview("H52-10");
+        assign(id, "beto", "admin", "ADMINISTRADOR").andExpect(status().isCreated());
+
+        mvc.perform(post("/revisiones/" + id + "/tomar").header("Authorization", bearer("carla", "REVISOR")))
+                .andExpect(status().isForbidden());
+        org.junit.jupiter.api.Assertions.assertTrue(banco.calls.isEmpty());
+        mvc.perform(post("/revisiones/" + id + "/tomar").header("Authorization", bearer("beto", "REVISOR")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.reviewer").value("beto"));
+    }
+
+    @Test
+    void cadaRevisorVeSoloLasRevisionesAsignadasConAssignedToMe() throws Exception {
+        users.add("dora", "REVISOR", true).add("elena", "REVISOR", true); // propios: la base se comparte entre pruebas
+        long mine = pendingReview("H52-211");
+        long other = pendingReview("H52-212");
+        pendingReview("H52-213");
+        assign(mine, "dora", "admin", "ADMINISTRADOR").andExpect(status().isCreated());
+        assign(other, "elena", "admin", "ADMINISTRADOR").andExpect(status().isCreated());
+
+        mvc.perform(get("/revisiones").param("assignedToMe", "true").header("Authorization", bearer("dora", "REVISOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].questionId").value("H52-211"));
+        mvc.perform(get("/revisiones").param("assignedToMe", "true").param("status", "COMPLETADA")
+                        .header("Authorization", bearer("dora", "REVISOR")))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void elListadoSinFiltroSigueMostrandoTodasLasRevisiones() throws Exception {
+        long id = pendingReview("H52-14");
+        assign(id, "beto", "admin", "ADMINISTRADOR").andExpect(status().isCreated());
+
+        mvc.perform(get("/revisiones").param("status", "PENDIENTE").header("Authorization", bearer("carla", "REVISOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.questionId=='H52-14')].assignments[0].reviewer").value("beto"));
     }
 }

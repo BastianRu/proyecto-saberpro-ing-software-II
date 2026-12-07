@@ -14,6 +14,7 @@ import com.unicauca.lisw2t2g08.revision.domain.InvalidReviewOperationException;
 import com.unicauca.lisw2t2g08.revision.domain.ReviewNotFoundException;
 import com.unicauca.lisw2t2g08.revision.application.BancoRejectedException;
 import com.unicauca.lisw2t2g08.revision.application.BancoUnavailableException;
+import com.unicauca.lisw2t2g08.revision.application.UserDirectoryUnavailableException;
 
 /** Traduce las excepciones del dominio a respuestas HTTP. */
 @RestControllerAdvice
@@ -37,8 +38,8 @@ public class ApiExceptionHandler {
         return build(HttpStatus.CONFLICT, e.getMessage());
     }
 
-    @ExceptionHandler(BancoUnavailableException.class)
-    public ResponseEntity<ErrorResponse> unavailable(BancoUnavailableException e) {
+    @ExceptionHandler({BancoUnavailableException.class, UserDirectoryUnavailableException.class})
+    public ResponseEntity<ErrorResponse> unavailable(RuntimeException e) {
         return build(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
     }
 

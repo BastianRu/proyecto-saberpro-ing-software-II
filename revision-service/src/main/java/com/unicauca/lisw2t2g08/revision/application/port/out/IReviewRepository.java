@@ -24,6 +24,14 @@ public interface IReviewRepository {
 
     List<Review> findByQuestionId(String questionId);
 
+    /**
+     * Revisiones en las que {@code reviewer} está asignado.
+     *
+     * @param status filtro opcional; null devuelve todas.
+     */
+    List<Review> findByAssignee(String reviewer, ReviewStatus status);
+
+    /** Guarda los cambios de la revisión: estado, dictamen, formato y revisores asignados. */
     void update(Review review);
 
     /** Cancela las revisiones pendientes de la pregunta; @return cuántas canceló. */

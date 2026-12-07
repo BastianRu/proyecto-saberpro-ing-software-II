@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -11,9 +12,11 @@ import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.unicauca.lisw2t2g08.revision.domain.Assignment;
 import com.unicauca.lisw2t2g08.revision.domain.CriterionRating;
 import com.unicauca.lisw2t2g08.revision.domain.EvaluationCriterion;
 import com.unicauca.lisw2t2g08.revision.domain.EvaluationForm;
@@ -46,6 +49,15 @@ public class ReviewController {
         }
     }
 
+    public record AssignmentRequest(String reviewer) { }
+
+    /** Un revisor asignado: a quién, quién lo asignó y cuándo. */
+    public record AssignmentView(String reviewer, String assignedBy, Instant assignedAt) {
+        static AssignmentView of(Assignment a) {
+            return new AssignmentView(a.reviewer(), a.assignedBy(), a.assignedAt());
+        }
+    }
+
     /** Valoración de un criterio tal como sale; la observación se omite si no hay. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record CriterionView(EvaluationCriterion criterion, String label, int rating, String observations) {
@@ -58,12 +70,14 @@ public class ReviewController {
     public record ReviewResponse(Long id, String questionId, String requestedBy, Instant requestedAt,
                                  ReviewStatus status, String reviewer, Instant startedAt,
                                  ReviewDecision decision, String observations, Instant completedAt,
-                                 @JsonInclude(JsonInclude.Include.NON_NULL) List<CriterionView> evaluation) {
+                                 @JsonInclude(JsonInclude.Include.NON_NULL) List<CriterionView> evaluation,
+                                 List<AssignmentView> assignments) {
         static ReviewResponse of(Review r) {
             return new ReviewResponse(r.getId(), r.getQuestionId(), r.getRequestedBy(), r.getRequestedAt(),
                     r.getStatus(), r.getReviewer(), r.getStartedAt(), r.getDecision(), r.getObservations(),
                     r.getCompletedAt(), r.getEvaluation() == null ? null
-                            : r.getEvaluation().ratings().stream().map(CriterionView::of).toList());
+                            : r.getEvaluation().ratings().stream().map(CriterionView::of).toList(),
+                    r.getAssignments().stream().map(AssignmentView::of).toList());
         }
     }
 
@@ -78,9 +92,16 @@ public class ReviewController {
         this.service = service;
     }
 
+    /**
+     * @param status        filtro opcional por estado.
+     * @param assignedToMe  si es true, solo las revisiones en las que quien consulta está asignado (HU05.2).
+     */
     @GetMapping
-    public List<ReviewResponse> list(@RequestParam(required = false) ReviewStatus status) {
-        return service.list(status).stream().map(ReviewResponse::of).toList();
+    public List<ReviewResponse> list(@RequestParam(required = false) ReviewStatus status,
+                                     @RequestParam(required = false, defaultValue = "false") boolean assignedToMe,
+                                     @RequestAttribute(BearerAuthFilter.USER_ATTRIBUTE) AuthenticatedUser user) {
+        List<Review> reviews = assignedToMe ? service.listAssignedTo(user.login(), status) : service.list(status);
+        return reviews.stream().map(ReviewResponse::of).toList();
     }
 
     /** HU05.3: criterios y escala del formato de evaluación que hay que diligenciar para dictaminar. */
@@ -98,6 +119,14 @@ public class ReviewController {
     @GetMapping("/preguntas/{questionId}")
     public List<ReviewResponse> historyOf(@PathVariable String questionId) {
         return service.historyOf(questionId).stream().map(ReviewResponse::of).toList();
+    }
+
+    /** HU05.2: solo el administrador asigna revisores; el cuerpo es {@code {"reviewer": "login"}}. */
+    @PostMapping("/{id}/asignaciones")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ReviewResponse assign(@PathVariable long id, @RequestBody AssignmentRequest request,
+                                 @RequestAttribute(BearerAuthFilter.USER_ATTRIBUTE) AuthenticatedUser user) {
+        return ReviewResponse.of(service.assign(id, request.reviewer(), user));
     }
 
     @PostMapping("/{id}/tomar")

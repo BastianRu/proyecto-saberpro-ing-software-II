@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import com.unicauca.lisw2t2g08.revision.domain.Assignment;
 import com.unicauca.lisw2t2g08.revision.domain.CriterionRating;
 import com.unicauca.lisw2t2g08.revision.domain.EvaluationCriterion;
 import com.unicauca.lisw2t2g08.revision.domain.EvaluationForm;
@@ -90,7 +91,15 @@ public class SQLiteReviewRepository implements IReviewRepository {
         return query("SELECT * FROM reviews WHERE question_id = ? ORDER BY requested_at, id", questionId);
     }
 
-    /** Actualiza la revisión y su formato de evaluación en una sola transacción: o se guarda todo o nada. */
+    @Override
+    public synchronized List<Review> findByAssignee(String reviewer, ReviewStatus status) {
+        String base = "SELECT r.* FROM reviews r JOIN review_assignments a ON a.review_id = r.id WHERE a.reviewer = ?";
+        return status == null
+                ? query(base + " ORDER BY r.requested_at, r.id", reviewer)
+                : query(base + " AND r.status = ? ORDER BY r.requested_at, r.id", reviewer, status.name());
+    }
+
+    /** Actualiza la revisión, su formato y sus asignaciones en una sola transacción: o se guarda todo o nada. */
     @Override
     public synchronized void update(Review review) {
         try {
@@ -99,6 +108,7 @@ public class SQLiteReviewRepository implements IReviewRepository {
             try {
                 updateReview(review);
                 saveEvaluation(review);
+                saveAssignments(review);
                 connection.commit();
             } catch (SQLException e) {
                 connection.rollback();
@@ -149,6 +159,21 @@ public class SQLiteReviewRepository implements IReviewRepository {
         }
     }
 
+    // Las asignaciones solo crecen (no se editan): INSERT OR IGNORE conserva quién y cuándo de las ya guardadas
+    private void saveAssignments(Review review) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement(
+                "INSERT OR IGNORE INTO review_assignments (review_id, reviewer, assigned_by, assigned_at) VALUES (?, ?, ?, ?)")) {
+            for (Assignment a : review.getAssignments()) {
+                ps.setLong(1, review.getId());
+                ps.setString(2, a.reviewer());
+                ps.setString(3, a.assignedBy());
+                ps.setString(4, a.assignedAt().toString());
+                ps.addBatch();
+            }
+            ps.executeBatch();
+        }
+    }
+
     @Override
     public synchronized int cancelPendingByQuestion(String questionId, Instant now) {
         String sql = "UPDATE reviews SET status = ?, completed_at = ? WHERE question_id = ? AND status = ?";
@@ -186,7 +211,8 @@ public class SQLiteReviewRepository implements IReviewRepository {
                 Instant.parse(rs.getString("requested_at")), ReviewStatus.valueOf(rs.getString("status")),
                 rs.getString("reviewer"), instant(rs.getString("started_at")),
                 rs.getString("decision") == null ? null : ReviewDecision.valueOf(rs.getString("decision")),
-                rs.getString("observations"), instant(rs.getString("completed_at")), evaluationOf(id));
+                rs.getString("observations"), instant(rs.getString("completed_at")), evaluationOf(id),
+                assignmentsOf(id));
     }
 
     // Formato diligenciado de la revisión, o null si no tiene (pendiente, en curso o anterior al formato)
@@ -203,6 +229,22 @@ public class SQLiteReviewRepository implements IReviewRepository {
             }
         }
         return ratings.isEmpty() ? null : EvaluationForm.of(ratings);
+    }
+
+    // Revisores asignados, en el orden en que se asignaron
+    private List<Assignment> assignmentsOf(long reviewId) throws SQLException {
+        List<Assignment> assignments = new ArrayList<>();
+        try (PreparedStatement ps = connection.prepareStatement(
+                "SELECT reviewer, assigned_by, assigned_at FROM review_assignments WHERE review_id = ? ORDER BY assigned_at, reviewer")) {
+            ps.setLong(1, reviewId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    assignments.add(new Assignment(rs.getString("reviewer"), rs.getString("assigned_by"),
+                            Instant.parse(rs.getString("assigned_at"))));
+                }
+            }
+        }
+        return assignments;
     }
 
     private static Instant instant(String value) {

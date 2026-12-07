@@ -9,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.unicauca.lisw2t2g08.revision.application.port.out.IReviewRepository;
+import com.unicauca.lisw2t2g08.revision.application.port.out.IUserDirectory;
 import com.unicauca.lisw2t2g08.revision.domain.EvaluationForm;
 import com.unicauca.lisw2t2g08.revision.domain.ForbiddenOperationException;
 import com.unicauca.lisw2t2g08.revision.domain.Review;
@@ -30,14 +31,18 @@ public class ReviewService {
     private static final String PENDING_REVIEW = "PENDIENTE_REVISION";
     private static final String DRAFT = "BORRADOR";
     private static final Set<String> REVIEWER_ROLES = Set.of("REVISOR", "ADMINISTRADOR");
+    private static final String ADMIN_ROLE = "ADMINISTRADOR";
+    private static final String REVIEWER_ROLE = "REVISOR";
 
     private final IReviewRepository repository;
     private final IBancoClient banco;
+    private final IUserDirectory users;
     private final Clock clock;
 
-    public ReviewService(IReviewRepository repository, IBancoClient banco, Clock clock) {
+    public ReviewService(IReviewRepository repository, IBancoClient banco, IUserDirectory users, Clock clock) {
         this.repository = repository;
         this.banco = banco;
+        this.users = users;
         this.clock = clock;
     }
 
@@ -66,12 +71,50 @@ public class ReviewService {
         return repository.findByStatus(status);
     }
 
+    /**
+     * Revisiones en las que {@code reviewer} está asignado (HU05.2: cada revisor ve las suyas).
+     *
+     * @param status filtro opcional; null devuelve todas.
+     */
+    public List<Review> listAssignedTo(String reviewer, ReviewStatus status) {
+        return repository.findByAssignee(reviewer, status);
+    }
+
     public Review get(long id) {
         return repository.findById(id).orElseThrow(() -> new ReviewNotFoundException("La revisión no existe: " + id));
     }
 
     public List<Review> historyOf(String questionId) {
         return repository.findByQuestionId(questionId);
+    }
+
+    /**
+     * HU05.2: el administrador asigna un revisor a una revisión pendiente. Una revisión puede tener
+     * varios revisores asignados; mientras tenga alguno, solo ellos pueden tomarla.
+     * Orden: 1) rol del solicitante, 2) reglas locales de la revisión, 3) consulta al directorio de
+     * usuarios (existe, está activo y es REVISOR), 4) se persiste con quién asignó y cuándo.
+     * synchronized, igual que take: evita que dos asignaciones simultáneas se pisen.
+     */
+    public synchronized Review assign(long reviewId, String reviewerLogin, AuthenticatedUser admin) {
+        if (!ADMIN_ROLE.equals(admin.role())) {
+            throw new ForbiddenOperationException("Solo un ADMINISTRADOR puede asignar revisores");
+        }
+        Review review = get(reviewId);
+        review.assertCanBeAssigned(reviewerLogin);
+
+        IUserDirectory.DirectoryUser user = users.find(reviewerLogin.trim())
+                .orElseThrow(() -> new IllegalArgumentException("El usuario " + reviewerLogin.trim() + " no existe"));
+        if (!REVIEWER_ROLE.equals(user.role())) {
+            throw new IllegalArgumentException("Solo se pueden asignar personas con rol REVISOR ("
+                    + user.login() + " es " + user.role() + ")");
+        }
+        if (!user.active()) {
+            throw new IllegalArgumentException("El revisor " + user.login() + " está inactivo");
+        }
+
+        review.assign(user.login(), admin.login(), Instant.now(clock));
+        repository.update(review);
+        return review;
     }
 
     /**

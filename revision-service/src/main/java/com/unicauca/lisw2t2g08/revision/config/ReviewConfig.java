@@ -14,6 +14,8 @@ import com.unicauca.lisw2t2g08.revision.application.port.out.IReviewRepository;
 import com.unicauca.lisw2t2g08.revision.adapter.out.persistence.SQLiteReviewRepository;
 import com.unicauca.lisw2t2g08.revision.adapter.in.security.TokenVerifier;
 import com.unicauca.lisw2t2g08.revision.application.port.out.IBancoClient;
+import com.unicauca.lisw2t2g08.revision.application.port.out.IUserDirectory;
+import com.unicauca.lisw2t2g08.revision.adapter.out.client.RestUserDirectory;
 import com.unicauca.lisw2t2g08.revision.adapter.out.client.RestBancoClient;
 import com.unicauca.lisw2t2g08.revision.application.ReviewService;
 
@@ -45,6 +47,15 @@ public class ReviewConfig {
                     "observations TEXT," +
                     "PRIMARY KEY (review_id, criterion)" +
                     ");");
+            // Revisores asignados a una revisión (HU05.2): quién, quién lo asignó y cuándo
+            st.execute("CREATE TABLE IF NOT EXISTS review_assignments(" +
+                    "review_id INTEGER NOT NULL REFERENCES reviews(id)," +
+                    "reviewer TEXT NOT NULL," +
+                    "assigned_by TEXT NOT NULL," +
+                    "assigned_at TEXT NOT NULL," +
+                    "PRIMARY KEY (review_id, reviewer)" +
+                    ");");
+            st.execute("CREATE INDEX IF NOT EXISTS idx_assignments_reviewer ON review_assignments(reviewer);");
             st.execute("CREATE INDEX IF NOT EXISTS idx_reviews_status ON reviews(status);");
             st.execute("CREATE INDEX IF NOT EXISTS idx_reviews_question ON reviews(question_id);");
             // Eventos ya procesados: garantiza que una entrega duplicada no cree dos revisiones
@@ -69,8 +80,14 @@ public class ReviewConfig {
     }
 
     @Bean
-    public ReviewService reviewService(IReviewRepository repository, IBancoClient banco, Clock clock) {
-        return new ReviewService(repository, banco, clock);
+    public IUserDirectory userDirectory(@Value("${revision.auth.url}") String url) {
+        return new RestUserDirectory(url);
+    }
+
+    @Bean
+    public ReviewService reviewService(IReviewRepository repository, IBancoClient banco,
+                                       IUserDirectory users, Clock clock) {
+        return new ReviewService(repository, banco, users, clock);
     }
 
     @Bean
