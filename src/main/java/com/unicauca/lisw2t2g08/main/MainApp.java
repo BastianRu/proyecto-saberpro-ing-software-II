@@ -19,8 +19,10 @@ import javafx.stage.Stage;
 
 // Punto de partida de la app. Es el unico lugar que conoce las direcciones de los servicios.
 //
-// Direcciones por defecto (las de docker-compose.yml con los puertos publicados); cada una se puede
-// cambiar al arrancar con -Dauth.url, -Dbanco.url, -Drevision.url, -Dauditoria.url o -Dsimulacro.url.
+// Direcciones por defecto: el API Gateway (ADR-024) en docker-compose.yml. El gateway enruta hacia
+// los servicios y valida el JWT de Keycloak; el cliente no habla con los servicios directamente.
+// Cada URL se puede cambiar al arrancar con -Dauth.url, -Dbanco.url, -Drevision.url,
+// -Dauditoria.url o -Dsimulacro.url (por ejemplo, para apuntar a otro gateway).
 
 public class MainApp extends Application {
 
@@ -30,21 +32,21 @@ public class MainApp extends Application {
         CurrentSession session = new CurrentSession();
 
         // Usuarios y autenticacion viven en auth-service
-        RestAuthClient authClient = new RestAuthClient(System.getProperty("auth.url", "http://localhost:8081"));
+        RestAuthClient authClient = new RestAuthClient(System.getProperty("auth.url", "http://localhost:8080"));
 
         // Preguntas en banco-service e historial en auditoria-service. RestQuestionService es el modelo del
         // MVC y el sujeto observable; se usa el tipo concreto solo aqui para registrar observadores.
         RestQuestionService questionService = new RestQuestionService(
-                System.getProperty("banco.url", "http://localhost:8082"),
-                System.getProperty("auditoria.url", "http://localhost:8084"), session);
+                System.getProperty("banco.url", "http://localhost:8080"),
+                System.getProperty("auditoria.url", "http://localhost:8080"), session);
         QuestionController questionController = new QuestionController(questionService);
 
         // Revision por pares en revision-service
         IReviewService reviews = new RestReviewClient(
-                System.getProperty("revision.url", "http://localhost:8083"), session);
+                System.getProperty("revision.url", "http://localhost:8080"), session);
 
         // Simulacros, estadisticas y reportes en simulacro-service
-        String simulacroUrl = System.getProperty("simulacro.url", "http://localhost:8085");
+        String simulacroUrl = System.getProperty("simulacro.url", "http://localhost:8080");
 
         // RestAuthClient tambien es el directorio de revisores que el administrador usa para asignar
         ClientServices services = new ClientServices(reviews,

@@ -1,6 +1,8 @@
-# Sistema completo en contenedores: RabbitMQ y los cinco microservicios Spring Boot.
+# Sistema completo en contenedores: RabbitMQ, Keycloak, el API Gateway y los cinco microservicios.
 # Levantar todo:  docker compose up -d --build
+# Punto de entrada:  http://localhost:8080  (API Gateway; el cliente JavaFX apunta aquí)
 # Panel RabbitMQ: http://localhost:15672 (usuario y contraseña de RABBITMQ_USERNAME y RABBITMQ_PASSWORD en .env)
+# Consola de Keycloak: http://localhost:8086 (administrador de KEYCLOAK_ADMIN y KEYCLOAK_ADMIN_PASSWORD en .env)
 services:
   rabbitmq:
     image: rabbitmq:3.13-management
@@ -18,12 +20,64 @@ services:
       timeout: 5s
       retries: 12
 
+  # Proveedor de identidad (ADR-023). Al arrancar importa el realm con roles y usuarios de demostración;
+  # el secreto del cliente de aprovisionamiento se inyecta desde .env (no vive en el repositorio).
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    # La imagen arranca con kc.sh; se reemplaza el entrypoint para inyectar el secreto al realm.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        mkdir -p /opt/keycloak/data/import
+        sed "s|__AUTH_CLIENT_SECRET__|$${KEYCLOAK_AUTH_CLIENT_SECRET}|g" /opt/keycloak/realm/realm-saberpro.json > /opt/keycloak/data/import/realm-saberpro.json
+        exec /opt/keycloak/bin/kc.sh start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Defina KEYCLOAK_ADMIN_PASSWORD en .env (ver .env.example)}
+      KC_HOSTNAME: ${KEYCLOAK_HOSTNAME:-http://localhost:8086}
+      KEYCLOAK_AUTH_CLIENT_SECRET: ${KEYCLOAK_AUTH_CLIENT_SECRET:?Defina KEYCLOAK_AUTH_CLIENT_SECRET en .env (ver .env.example)}
+    ports:
+      - "8086:8080"
+    volumes:
+      - ./keycloak:/opt/keycloak/realm:ro
+      - keycloak-data:/opt/keycloak/data
+
+  # API Gateway (ADR-024): única entrada de los servicios; valida el JWT de Keycloak y lo cambia
+  # por el token interno firmado que los servicios verifican.
+  gateway-service:
+    build:
+      context: ./gateway-service
+    environment:
+      AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:?Defina AUTH_TOKEN_SECRET en .env (ver .env.example)}
+      GATEWAY_KEYCLOAK_URL: http://keycloak:8080
+      GATEWAY_KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:-http://localhost:8086/realms/saberpro}
+      GATEWAY_KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/saberpro/protocol/openid-connect/certs
+    ports:
+      - "8080:8080"
+    depends_on:
+      keycloak:
+        condition: service_started
+      auth-service:
+        condition: service_started
+      banco-service:
+        condition: service_started
+      revision-service:
+        condition: service_started
+      auditoria-service:
+        condition: service_started
+      simulacro-service:
+        condition: service_started
+
   auth-service:
     build:
       context: ./auth-service
     environment:
       AUTH_DB_URL: jdbc:sqlite:/app/data/auth.db
       AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:?Defina AUTH_TOKEN_SECRET en .env (ver .env.example)}
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_REALM: saberpro
+      KEYCLOAK_AUTH_CLIENT_ID: auth-service
+      KEYCLOAK_AUTH_CLIENT_SECRET: ${KEYCLOAK_AUTH_CLIENT_SECRET:?Defina KEYCLOAK_AUTH_CLIENT_SECRET en .env (ver .env.example)}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
@@ -35,6 +89,8 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
+      keycloak:
+        condition: service_started
 
   banco-service:
     build:
@@ -114,6 +170,7 @@ services:
 
 volumes:
   rabbitmq-data:
+  keycloak-data:
   auth-data:
   banco-data:
   revision-data:

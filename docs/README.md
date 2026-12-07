@@ -2,7 +2,7 @@
 
 ## Entrega
 
-- `entregables/sprint-3/SAD_Banco_Preguntas_Iteracion3.pdf` y `.docx`: **SAD vigente** (iteración 3, cinco servicios).
+- `entregables/sprint-3/SAD_Banco_Preguntas_Iteracion3.pdf` y `.docx`: **SAD vigente** (iteración 3: cinco servicios, Keycloak y API Gateway).
 - `docs/sad/`: fuente del SAD (`SAD.md` y `anexo-historias.md`). Se genera con `python3 scripts/generar-sad.py`, que inserta la tabla de ADR y los escenarios de calidad desde sus fuentes.
 - `docs/escenarios-de-calidad.md`: escenarios de calidad (propuesta pendiente de validar).
 - `docs/historico/` y `entregables/historico/`: documentos de iteraciones anteriores. **Ya no describen la arquitectura vigente.**
@@ -12,7 +12,7 @@
 - `docs/decisiones-iteracion-2.md`: alcance, contratos, decisiones y límites de la iteración 2.
 - `docs/adr/`: decisiones arquitectónicas individuales.
 - `docs/diagramas/`: diagramas C4, UML y de estados como código PlantUML, con su PNG generado y las instrucciones para regenerarlo (`docs/diagramas/README.md`).
-- `docs/EJECUCION.md`: cómo iniciar el broker y los cinco servicios.
+- `docs/EJECUCION.md`: cómo iniciar el broker, Keycloak, el gateway y los cinco servicios.
 - `docs/patrones.md`: patrones de diseño aplicados y dónde están.
 - `docs/analisis-almacenamiento.md`: análisis del almacenamiento para ejecutar varias copias de un servicio, con esfuerzo por servicio.
 - `docs/ESTANDAR_CODIFICACION.md`: convenciones observadas en el código.

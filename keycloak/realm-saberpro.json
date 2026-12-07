@@ -1,0 +1,112 @@
+{
+  "realm": "saberpro",
+  "displayName": "Banco de Preguntas Saber Pro",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": false,
+  "duplicateEmailsAllowed": true,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "failureFactor": 5,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "roles": {
+    "realm": [
+      { "name": "ADMINISTRADOR", "description": "Administra usuarios, preguntas y reportes" },
+      { "name": "AUTOR_PREGUNTAS", "description": "Crea y envía preguntas a revisión" },
+      { "name": "REVISOR", "description": "Revisa preguntas y emite dictamen" },
+      { "name": "DOCENTE", "description": "Consulta reportes de sus estudiantes" },
+      { "name": "ESTUDIANTE", "description": "Presenta simulacros y consulta su desempeño" }
+    ]
+  },
+  "users": [
+    {
+      "username": "admin",
+      "enabled": true,
+      "firstName": "Administrador",
+      "lastName": "Demo",
+      "email": "admin@example.com",
+      "emailVerified": true,
+      "realmRoles": ["ADMINISTRADOR"],
+      "credentials": [{ "type": "password", "value": "Clave123!", "temporary": false }]
+    },
+    {
+      "username": "autor",
+      "enabled": true,
+      "firstName": "Autor",
+      "lastName": "Demo",
+      "email": "autor@example.com",
+      "emailVerified": true,
+      "realmRoles": ["AUTOR_PREGUNTAS"],
+      "credentials": [{ "type": "password", "value": "Clave123!", "temporary": false }]
+    },
+    {
+      "username": "revisor",
+      "enabled": true,
+      "firstName": "Revisor",
+      "lastName": "Demo",
+      "email": "revisor@example.com",
+      "emailVerified": true,
+      "realmRoles": ["REVISOR"],
+      "credentials": [{ "type": "password", "value": "Clave123!", "temporary": false }]
+    },
+    {
+      "username": "docente",
+      "enabled": true,
+      "firstName": "Docente",
+      "lastName": "Demo",
+      "email": "docente@example.com",
+      "emailVerified": true,
+      "realmRoles": ["DOCENTE"],
+      "credentials": [{ "type": "password", "value": "Clave123!", "temporary": false }]
+    },
+    {
+      "username": "estudiante",
+      "enabled": true,
+      "firstName": "Estudiante",
+      "lastName": "Demo",
+      "email": "estudiante@example.com",
+      "emailVerified": true,
+      "realmRoles": ["ESTUDIANTE"],
+      "credentials": [{ "type": "password", "value": "Clave123!", "temporary": false }]
+    },
+    {
+      "username": "service-account-auth-service",
+      "enabled": true,
+      "serviceAccountClientId": "auth-service",
+      "clientRoles": {
+        "realm-management": ["view-realm", "manage-users"]
+      }
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "saberpro-cli",
+      "name": "Cliente de escritorio",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [],
+      "webOrigins": []
+    },
+    {
+      "clientId": "auth-service",
+      "name": "Aprovisionamiento de usuarios",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "__AUTH_CLIENT_SECRET__",
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "redirectUris": [],
+      "webOrigins": []
+    }
+  ]
+}

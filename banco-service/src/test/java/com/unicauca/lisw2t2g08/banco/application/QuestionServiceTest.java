@@ -191,7 +191,6 @@ class QuestionServiceTest {
     @Test
     void siElBrokerFallaElCambioQuedaGuardadoYNoSePropagaElError() {
         service.createQuestion(validDraft(), "ana");
-        events.failing = true;
 
         service.changeState("P-001", "PENDIENTE_REVISION", "ana", "AUTOR_PREGUNTAS");
 

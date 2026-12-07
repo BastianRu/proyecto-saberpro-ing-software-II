@@ -2,11 +2,14 @@ package com.unicauca.lisw2t2g08.access;
 
 import java.io.IOException;
 import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
@@ -29,6 +32,9 @@ import com.unicauca.lisw2t2g08.service.UserAlreadyExistsException;
 public class RestAuthClient implements IAuthClient, IReviewerDirectory {
 
   private static final Duration TIMEOUT = Duration.ofSeconds(5);
+  // Keycloak se publica por el gateway bajo /sso (ADR-023); el cliente nunca habla con los servicios directo.
+  private static final String TOKEN_PATH = "/sso/realms/saberpro/protocol/openid-connect/token";
+  private static final String CLIENT_ID = "saberpro-cli";
 
   private final String baseUrl;
   private final HttpClient http = HttpClient.newBuilder().connectTimeout(TIMEOUT).build();
@@ -66,22 +72,46 @@ public class RestAuthClient implements IAuthClient, IReviewerDirectory {
   }
 
 
+  // Login OIDC contra Keycloak (concesion de contrasena): el token de acceso es el JWT que
+  // el gateway cambia por el token interno antes de llegar a los servicios.
   @Override
   public Session login(String login, String rawPassword) {
-    Map<String, String> body = new java.util.HashMap<>();
-    body.put("login", login);
-    body.put("password", rawPassword);
+    String form = "grant_type=password&client_id=" + encode(CLIENT_ID)
+            + "&username=" + encode(login) + "&password=" + encode(rawPassword);
 
-    HttpResponse<String> response = post("/login", body);
-    JsonNode payload = parse(response.body());
+    HttpResponse<String> response = postForm(TOKEN_PATH, form);
 
     return switch (response.statusCode()) {
-      case 200 -> new Session(payload.path("subject").asText(),
-              Role.valueOf(payload.path("role").asText()), payload.path("token").asText());
-      case 401 -> throw new AuthenticationException(payload.path("message").asText());
-      case 400 -> throw new AuthenticationException("Usuario o contraseña incorrectos");
+      case 200 -> sessionFrom(parse(response.body()).path("access_token").asText());
+      case 400, 401 -> throw new AuthenticationException("Usuario o contraseña incorrectos");
       default -> throw unexpected(response);
     };
+  }
+
+  private Session sessionFrom(String accessToken) {
+    JsonNode claims = claims(accessToken);
+    String login = claims.path("preferred_username").asText(claims.path("sub").asText());
+    List<String> roles = new ArrayList<>();
+    claims.path("realm_access").path("roles").forEach(role -> roles.add(role.asText()));
+    for (Role role : Role.values()) {
+      if (roles.contains(role.name())) {
+        return new Session(login, role, accessToken);
+      }
+    }
+    throw new AuthenticationException("El usuario no tiene un rol del sistema asignado");
+  }
+
+  // El JWT viene firmado por Keycloak: aqui solo se lee su contenido, no se valida (lo hace el gateway).
+  private JsonNode claims(String accessToken) {
+    try {
+      String[] parts = accessToken.split("\\.");
+      if (parts.length != 3) {
+        throw new AuthenticationException("Keycloak devolvió un token con formato inesperado");
+      }
+      return json.readTree(Base64.getUrlDecoder().decode(parts[1]));
+    } catch (IOException e) {
+      throw new AuthenticationException("Keycloak devolvió un token ilegible");
+    }
   }
 
 
@@ -109,6 +139,27 @@ public class RestAuthClient implements IAuthClient, IReviewerDirectory {
       throw new AuthServiceUnavailableException(
               "No se pudo contactar el servicio de autenticación en " + baseUrl, e);
     }
+  }
+
+  private HttpResponse<String> postForm(String path, String form) {
+    try {
+      HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + path))
+              .timeout(TIMEOUT)
+              .header("Content-Type", "application/x-www-form-urlencoded")
+              .POST(HttpRequest.BodyPublishers.ofString(form))
+              .build();
+      return http.send(request, HttpResponse.BodyHandlers.ofString());
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new AuthServiceUnavailableException("Se interrumpió la conexión con el servicio de autenticación", e);
+    } catch (IOException e) {
+      throw new AuthServiceUnavailableException(
+              "No se pudo contactar el servicio de autenticación en " + baseUrl, e);
+    }
+  }
+
+  private static String encode(String value) {
+    return URLEncoder.encode(value, StandardCharsets.UTF_8);
   }
 
   private HttpResponse<String> post(String path, Map<String, String> body) {

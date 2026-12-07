@@ -6,7 +6,7 @@ lang: es
 
 | | |
 |---|---|
-| **Versión** | 0.3.0 (tercera iteración: simulacros, seguimiento y endurecimiento de la arquitectura) |
+| **Versión** | 0.4.0 (tercera iteración: simulacros, Keycloak, API Gateway y endurecimiento de la arquitectura) |
 | **Sprint** | Sprint 3 |
 | **Fecha** | 6 de diciembre de 2026 |
 | **Autores** | Equipo «Sin Nombre» — Juan Manuel Meneses Daza, Juan Sebastian Muñoz Ruiz, Juan Sebastian Molano Bolaños, Santiago Rodríguez Bolaños |
@@ -23,12 +23,14 @@ Documento vivo, actualizado al final de cada Sprint como parte de la Definition 
 
 Este documento describe la arquitectura de la tercera iteración del Banco de Preguntas Saber Pro, un sistema que gestiona de forma distribuida el ciclo de vida de preguntas de selección múltiple con única respuesta que preparan a estudiantes de Ingeniería de Sistemas para las pruebas de Estado Saber Pro, y que ahora también les permite practicar con simulacros y seguir su desempeño.
 
-La primera iteración fue un monolito de escritorio (Java SE 17, JavaFX 21, SQLite) centrado en SOLID y en los patrones MVC, Observer, Pipeline y State. La segunda lo descompuso en cuatro microservicios Spring Boot con REST, mensajería asíncrona con RabbitMQ y una base SQLite por servicio. La tercera añade un quinto servicio y endurece los cuatro existentes:
+La primera iteración fue un monolito de escritorio (Java SE 17, JavaFX 21, SQLite) centrado en SOLID y en los patrones MVC, Observer, Pipeline y State. La segunda lo descompuso en cuatro microservicios Spring Boot con REST, mensajería asíncrona con RabbitMQ y una base SQLite por servicio. La tercera añade un quinto servicio, incorpora un proveedor de identidad estándar detrás de un API Gateway y endurece los cuatro existentes:
 
 - **`simulacro-service` (nuevo, puerto 8085):** generación de simulacros con preguntas publicadas (HU06.1), resolución con tiempo máximo y calificación automática (HU06.2), historial (HU06.3), estadísticas individuales y fortalezas y debilidades por competencia (HU07.1, HU07.2) y reportes para docentes y administradores (HU07.3).
 - **`revision-service`:** formato de evaluación obligatorio para aprobar o rechazar (HU05.3).
 - **`auth-service` y `auditoria-service`:** los inicios de sesión, correctos y fallidos, se publican como eventos y Auditoría los registra; un administrador consulta la actividad de un usuario (SCRUM-62).
 - **`banco-service`:** los eventos que el broker no acepta se guardan y se reenvían en orden (SCRUM-70).
+- **`keycloak` (nuevo, puerto 8086):** proveedor de identidad OIDC con los cinco roles como roles de realm, clientes para el cliente de escritorio y para el aprovisionamiento de usuarios, y usuarios de demostración (ADR-023). El login del cliente pasa a ser OIDC y el `auth-service` mantiene sincronizado su directorio de usuarios con Keycloak.
+- **`gateway-service` (nuevo, puerto 8080):** API Gateway con Spring Cloud Gateway; única entrada del cliente, valida el JWT de Keycloak y lo canjea por el token interno que verifican los servicios (ADR-024).
 - **Transversal:** arquitectura de puertos y adaptadores en los cinco servicios (ADR-013), secretos fuera del repositorio (ADR-018) y tres patrones de diseño nuevos (Strategy y Builder, Template Method, Decorator).
 
 ## 1.1 Objetivos arquitectónicos
@@ -37,15 +39,16 @@ La primera iteración fue un monolito de escritorio (Java SE 17, JavaFX 21, SQLi
 - **Reglas de negocio aisladas de la tecnología.** El dominio y los casos de uso no conocen REST, SQLite ni RabbitMQ; esas piezas son adaptadores intercambiables (ADR-013).
 - **Validación estructural confiable.** Una tubería de siete filtros valida cada pregunta antes de guardarla.
 - **Trazabilidad y consistencia eventual.** Cada cambio de estado y cada inicio de sesión quedan en la auditoría; los eventos que no se pueden publicar se reenvían.
+- **Identidad estándar y entrada única.** El login es OIDC contra Keycloak y todo el tráfico del cliente pasa por un API Gateway que autentica antes de enrutar (ADR-023, ADR-024).
 - **Seguridad por rol y sin secretos en el repositorio.** Cada función declara quién la usa y una prueba lo comprueba.
 - **Medibles.** Los escenarios de calidad (§2.2) llevan una medida en personas-hora o en minutos de la persona usuaria; son una propuesta pendiente de validar.
 
 ## 1.2 Fuera de alcance y límites conocidos
 
 - **Asignación automática de revisores (HU05 avanzada)** y una rúbrica cuantitativa con puntajes: no están implementadas.
-- **Cliente JavaFX:** usa Auth, Banco, Revisión y Auditoría por REST (ADR-009); no tiene pantalla de simulacros, estadísticas individuales ni reportes, y sus llamadas HTTP bloquean el hilo de JavaFX hasta 5 s (deuda DT1).
+- **Cliente JavaFX:** usa Auth, Banco, Revisión, Auditoría y Simulacros por REST (ADR-009); tiene pantallas de simulacros, estadísticas individuales y reportes (`SimulacroView`, `PerformanceView`, `ReportsView`), y sus llamadas HTTP bloquean el hilo de JavaFX hasta 5 s (deuda DT1).
 - **Varias copias de un servicio:** hoy cada servicio corre en una sola copia con su archivo SQLite. Limitación aceptada por decisión del equipo (ADR-022): se mantiene SQLite y una sola copia; el análisis con el camino a PostgreSQL queda documentado.
-- **Entorno de producción y CI:** no existen; el sistema se ejecuta en local con Docker Compose y las pruebas con Maven.
+- **Entorno de producción y CI:** no existen; el sistema se ejecuta en local con Docker Compose y las pruebas con Maven. Keycloak y el gateway tampoco tienen réplicas, TLS ni revocación inmediata de sesiones: deshabilitar un usuario surte efecto cuando vencen su JWT (5 minutos) y el token interno (10 minutos).
 - **Borrado físico de preguntas:** prohibido (RNF-16); las preguntas se archivan.
 
 ## 1.3 Referencias
@@ -63,7 +66,7 @@ La primera iteración fue un monolito de escritorio (Java SE 17, JavaFX 21, SQLi
 |---|---|---|
 | Docente titular / evaluador | Product Owner | Valor pedagógico, alineación con Saber Pro, rigor y completitud de requisitos. |
 | Equipo de arquitectura | Arquitecto de software | Coherencia del diseño, contratos REST y AMQP limpios, patrones y decisiones registradas. |
-| Desarrolladores del equipo | Equipo de desarrollo | Contratos estables, independencia de despliegue y una suite automatizada (476 pruebas en los cinco servicios). |
+| Desarrolladores del equipo | Equipo de desarrollo | Contratos estables, independencia de despliegue y una suite automatizada (689 pruebas entre servicios, gateway y cliente). |
 | Docente formulador | Usuario final (autor) | Formular preguntas con retroalimentación inmediata sobre fallos de formato. |
 | Revisor académico | Usuario final (revisor) | Evaluar por pares con un formato estructurado y aprobar o rechazar con trazabilidad. |
 | Docente / coordinación académica | Usuario final (docente) | Reportes del desempeño de los estudiantes por persona y por competencia. |
@@ -83,7 +86,7 @@ Pregunta que responde: ¿quiénes usan el sistema y con qué sistemas externos s
 
 ![Figura 1. Contexto del sistema](../diagramas/01-contexto-c4.png)
 
-El Banco de Preguntas se presenta como una caja negra con cinco tipos de persona usuaria —autor, revisor, estudiante, docente y administrador— y un único sistema externo, el broker RabbitMQ. Las personas usan el sistema por REST sobre HTTPS; el sistema publica y consume eventos por AMQP.
+El Banco de Preguntas se presenta como una caja negra con cinco tipos de persona usuaria —autor, revisor, estudiante, docente y administrador— y dos sistemas externos: el broker RabbitMQ y el proveedor de identidad Keycloak. Las personas entran por el API Gateway (REST sobre HTTPS); el sistema publica y consume eventos por AMQP y delega la autenticación en Keycloak por OIDC.
 
 # 4. Vista de contenedores (C4 — nivel 2)
 
@@ -93,13 +96,17 @@ Pregunta que responde: ¿qué unidades se despliegan, qué guarda cada una y có
 
 | Servicio | Puerto | Responsabilidad | Base | Eventos |
 |---|---|---|---|---|
-| `auth-service` | 8081 | Usuarios, contraseñas (Argon2id) y token firmado. | `auth.db` | Publica `auth.login-succeeded` y `auth.login-failed`. |
+| `keycloak` | 8086 | Proveedor de identidad OIDC: login, roles y emisión de JWT. | Realm `saberpro` versionado | — |
+| `gateway-service` | 8080 | API Gateway: enruta, valida el JWT y emite el token interno. | — | — |
+| `auth-service` | 8081 | Directorio de usuarios, contraseñas (Argon2id) y aprovisionamiento en Keycloak. | `auth.db` | Publica `auth.login-succeeded` y `auth.login-failed`. |
 | `banco-service` | 8082 | Preguntas, validación estructural (7 filtros), ciclo de vida (State) y reenvío de eventos. | `banco.db` | Publica `question.created` y `question.state-changed`. |
 | `revision-service` | 8083 | Revisión por pares con formato de evaluación; llama al Banco para cambiar el estado. | `revision.db` | Consume `question.state-changed`. |
 | `auditoria-service` | 8084 | Historial por pregunta y actividad por usuario (solo administradores). | `auditoria.db` | Consume `question.*` y `auth.*`. |
 | `simulacro-service` | 8085 | Simulacros, calificación, estadísticas y reportes; lee del Banco las preguntas publicadas. | `simulacro.db` | No usa RabbitMQ. |
 
 Las llamadas síncronas son dos: Revisión → Banco (cambiar el estado con el token del revisor) y Simulacros → Banco (leer preguntas publicadas con el token del estudiante). Todo lo demás es asíncrono por eventos.
+
+**Flujo de identidad.** El cliente pide un JWT a Keycloak a través del gateway (`/sso/...`). En cada petición a un servicio, el gateway verifica firma RS256 contra el JWKS del realm, emisor y vencimiento, toma el login y el rol de `realm_access`, y reescribe la cabecera con el token HMAC interno (ADR-003) que los servicios ya verifican. El JWT nunca llega a los servicios, y `auth-service` crea o actualiza al usuario en Keycloak al registrarlo.
 
 # 5. Vista de componentes (C4 — nivel 3)
 
@@ -109,7 +116,7 @@ Pregunta que responde: ¿cómo se organiza cada servicio por dentro?
 
 ## 5.1 Puertos y adaptadores
 
-Los cinco servicios siguen la misma estructura (ADR-013):
+Los cinco servicios de negocio siguen la misma estructura (ADR-013); `gateway-service` es un módulo de infraestructura y no aplica el esquema hexagonal: tiene el filtro de intercambio de token, el verificador de JWT y la configuración de rutas.
 
 | Capa | Contiene | Depende de |
 |---|---|---|
@@ -181,7 +188,9 @@ Cada patrón con su justificación, su variante descartada y su código está en
 
 ## 6.6 Seguridad
 
-- **Autenticación sin estado.** `auth-service` emite un token `base64url(login|ROL|vencimiento).base64url(HMAC-SHA256)`; los demás servicios lo verifican localmente con el mismo secreto y ninguno consulta a Auth por petición (ADR-003).
+- **Identidad delegada en Keycloak.** El cliente se autentica por OIDC (concesión de contraseña del cliente público `saberpro-cli`); Keycloak emite un JWT RS256 con el rol en `realm_access.roles` (ADR-023). El registro en `auth-service` aprovisiona el usuario en Keycloak antes de guardarlo en `auth.db`; si Keycloak falla, responde 503 y no deja una cuenta inutilizable.
+- **Token interno sin estado.** El gateway canjea el JWT por `base64url(login|ROL|vencimiento).base64url(HMAC-SHA256)`, que los servicios verifican localmente con el mismo secreto y sin consultar a Auth por petición (ADR-003). Un JWT presentado directamente a un servicio se rechaza.
+- **Entrada única.** El cliente solo conoce el puerto 8080; el gateway aplica la autenticación antes de enrutar y responde 401 con el mismo cuerpo de error que los servicios (ADR-024).
 - **Vencimiento en UTC.** El vencimiento viaja en el token sin zona horaria, por lo que el emisor y todos los verificadores deben medirlo contra UTC (`Clock.systemUTC()`).
 - **Autorización por rol.** Cada función declara qué roles la usan; una matriz de prueba en cada servicio recorre todos los endpoints con los cinco roles y sin token, y comprueba que un intento rechazado no cambia ningún dato (QS1).
 - **Contraseñas.** Argon2id; política de al menos seis caracteres con dígito, mayúscula y carácter especial. El inicio de sesión fallido responde un mensaje genérico: no revela si el usuario existe.
@@ -196,15 +205,15 @@ Cada patrón con su justificación, su variante descartada y su código está en
 
 | Ambiente | Propósito | Despliegue |
 |---|---|---|
-| Desarrollo local | Ejecución y pruebas del equipo. | `docker compose up` (RabbitMQ y los cinco servicios, cada uno con su Dockerfile y su volumen) con las variables de `.env`; o Maven por servicio con solo RabbitMQ en contenedor; `mvn javafx:run` para el cliente. |
+| Desarrollo local | Ejecución y pruebas del equipo. | `docker compose up` (RabbitMQ, Keycloak, el API Gateway y los cinco servicios, cada uno con su Dockerfile y su volumen) con las variables de `.env`; o Maven por servicio con RabbitMQ y Keycloak en contenedor; `mvn javafx:run` para el cliente, que apunta al gateway. |
 | Integración / CI | Validar regresiones. | `mvn test` por servicio; no hay automatización en el repositorio. |
 | Staging y producción | — | No configurados ni documentados. |
 
 ## 7.2 Tecnología
 
-Java 17 (OpenJDK) · Spring Boot 3.3.5 (MVC, AMQP, Jackson) · SQLite 3.45.3.0 por JDBC · RabbitMQ 3.13 (exchange topic `saberpro.events`) · OpenJFX 21.0.2 · Argon2id (`argon2-jvm` 2.11) y HMAC-SHA256 · Docker Compose · PlantUML 1.2026.10 para los diagramas.
+Java 17 (OpenJDK) · Spring Boot 3.3.5 (MVC, AMQP, Jackson) · Spring Cloud Gateway 2023.0.3 sobre WebFlux · Keycloak 26.0 (OIDC, JWT RS256) · SQLite 3.45.3.0 por JDBC · RabbitMQ 3.13 (exchange topic `saberpro.events`) · OpenJFX 21.0.2 · Argon2id (`argon2-jvm` 2.11) y HMAC-SHA256 · Docker Compose · PlantUML 1.2026.10 para los diagramas.
 
-**Puertos:** 8081 a 8085 (servicios), 5672 (AMQP) y 15672 (panel de RabbitMQ).
+**Puertos:** 8080 (API Gateway), 8081 a 8085 (servicios), 8086 (Keycloak), 5672 (AMQP) y 15672 (panel de RabbitMQ). En un despliegue real solo debe publicarse el 8080.
 
 # 8. Decisiones arquitectónicas (ADR)
 
@@ -212,7 +221,7 @@ Cada decisión significativa tiene su Architecture Decision Record en `docs/adr/
 
 <!-- ADR-TABLA -->
 
-Los ADR-011 y ADR-012 no existen: son números sin uso que no se reasignan para no romper referencias. Los ADR en estado «Propuesta» están redactados pero pendientes de la revisión del equipo y del profesor; el ADR-022 ya fue aceptado (se mantiene SQLite).
+Los ADR-011 y ADR-012 no existen: son números sin uso que no se reasignan para no romper referencias. Todos los ADR de la iteración 3 (ADR-013 a ADR-024) están aceptados; los valores propuestos siguen pendientes de validación con el profesor.
 
 # 9. Riesgos y deuda técnica
 
@@ -228,19 +237,24 @@ Matriz viva. Cambió respecto de la iteración 2: R1, R2 y R4 se atendieron en p
 | R4 | Clave de firma del token por defecto en entornos no locales. | Baja | Alto | **Mitigado (ADR-018).** Sin valor por defecto: el servicio no arranca sin la clave. Persiste el riesgo de que `.env` se comparta o se filtre; `scripts/verificar-secretos.sh` permite comprobar que no haya secretos versionados. |
 | R5 | Falta de observabilidad distribuida y de métricas. | Media | Medio | Sin cambios. Spring Boot Actuator, Micrometer y Prometheus/Grafana; sin fecha. |
 | R6 | **Nuevo.** Un evento que el broker rechaza siempre («envenenado») bloquea la cola de reenvío del Banco, porque se conserva el orden y el reenvío se detiene en el primer fallo. | Baja | Medio | Sin alerta hoy. El campo `attempts` y `last_error` de `pending_events` permiten detectarlo; falta una alarma o un límite de intentos. |
-| R7 | **Nuevo.** Los eventos de inicio de sesión no se reenvían: si el broker está caído, el intento no queda en la auditoría. | Media | Bajo | Aceptado en ADR-020: el inicio de sesión nunca debe depender del broker. Replicar la cola de reenvío en `auth-service` es posible si el equipo lo pide. |
+| R7 | Los eventos de inicio de sesión no se reenvían: si el broker está caído, el intento no queda en la auditoría. | Media | Bajo | Aceptado en ADR-020: el inicio de sesión nunca debe depender del broker. Replicar la cola de reenvío en `auth-service` es posible si el equipo lo pide. |
+| R8 | **Nuevo.** El API Gateway y Keycloak son puntos únicos de fallo: sin réplicas, su caída deja sin acceso a la aplicación. | Media | Alto | Aceptado para el alcance del curso (ADR-024). En producción: réplicas del gateway, Keycloak en modo cluster y TLS en el borde. |
+| R9 | **Nuevo.** Los usuarios viven en dos lugares (Keycloak y `auth.db`); una baja o un cambio de contraseña hecho solo en la consola deja el directorio desactualizado. | Media | Medio | Aceptado en ADR-023. El alta mantiene ambos sincronizados; una sincronización inversa (eventos de Keycloak o consulta periódica) queda como evolución. |
+| R10 | **Nuevo.** Deshabilitar un usuario no corta su sesión de inmediato: conserva el acceso hasta que vencen su JWT y el token interno. | Media | Medio | Aceptado en ADR-023. Reducir la vigencia o consultar el estado del usuario en el gateway lo mitiga, a costa de una llamada por petición. |
 
 ## 9.2 Deuda técnica registrada
 
 | ID | Descripción | Origen | Impacto | Estado |
 |---|---|---|---|---|
-| DT1 | El cliente JavaFX no tiene pantalla para simulacros, estadísticas individuales ni reportes, y sus llamadas HTTP bloquean el hilo de JavaFX. | Sprint 2 | Medio | **Parcial (SCRUM-68):** Banco, Revisión y Auditoría ya se usan por REST. |
+| DT1 | El cliente JavaFX ya tiene pantallas de simulacros, estadísticas individuales y reportes (`SimulacroView`, `PerformanceView`, `ReportsView`), pero sus llamadas HTTP bloquean el hilo de JavaFX. | Sprint 2 | Medio | **Resuelto en el Sprint 3** (SCRUM-68, ADR-009): Banco, Revisión, Auditoría y Simulacros se usan por REST; queda pendiente pasar las llamadas HTTP a segundo plano. |
 | DT2 | Las preguntas de ejemplo (`banco.sample-data`), cuando se activan (desactivadas por defecto), se precargan sin emitir eventos. | Sprint 2 | Bajo | Pendiente. |
 | DT3 | La cola de reenvío no es transaccional (no hay Transactional Outbox): el cambio y el evento pendiente se guardan en dos pasos. | Sprint 2 | Medio | **Reducida en el Sprint 3** (ADR-021); el cierre completo exige guardar ambos en una misma transacción. |
 | DT4 | No hay prueba de punta a punta automatizada: el script `scripts/e2e.sh` se retiró (commit `00822c3`). | Sprint 2 | Medio | Pendiente; ver también DT7. |
 | DT5 | **Nueva.** La colección de Postman no incluye los endpoints de simulacros, estadísticas y reportes. | Sprint 3 | Bajo | Pendiente. |
 | DT6 | **Nueva.** No hay integración continua: las pruebas se ejecutan a mano con Maven. | Sprint 3 | Medio | Pendiente. |
-| DT7 | **Nueva.** Los comportamientos que dependen de un RabbitMQ real (reenvío, consumo idempotente) están probados con dobles de prueba; no hay prueba contra un broker real. | Sprint 3 | Medio | Pendiente; exige Docker en marcha. |
+| DT7 | Los comportamientos que dependen de un RabbitMQ real (reenvío, consumo idempotente) están probados con dobles de prueba; no hay prueba contra un broker real. | Sprint 3 | Medio | Pendiente; exige Docker en marcha. |
+| DT8 | **Nueva.** La integración con Keycloak y el gateway está verificada contra los contenedores reales, pero no hay prueba automatizada de punta a punta (login OIDC → gateway → servicio). | Sprint 3 | Medio | Pendiente; ver DT4. |
+| DT9 | **Nueva.** El endpoint `/login` de `auth-service` sigue emitiendo el token interno con la contraseña de `auth.db`; el cliente ya no lo usa y los puertos 8081–8085 siguen publicados. | Sprint 3 | Medio | Pendiente: retirar el endpoint heredado y cerrar los puertos antes de producción. |
 
 # 10. Glosario
 
@@ -253,6 +267,10 @@ Matriz viva. Cambió respecto de la iteración 2: R1, R2 y R4 se atendieron en p
 | DoD | Definition of Done: criterios formales para considerar terminada una historia o un artefacto. |
 | AMQP | Advanced Message Queuing Protocol: protocolo de mensajería asíncrona que implementa RabbitMQ. |
 | Token stateless | Token compacto firmado con HMAC-SHA256 que viaja en `Authorization` sin sesión en el servidor. |
+| OIDC | OpenID Connect: capa de identidad sobre OAuth 2.0 con la que el cliente obtiene un JWT de Keycloak. |
+| JWT | JSON Web Token: credencial firmada (RS256 en Keycloak) que declara emisor, vencimiento, usuario y roles. |
+| Realm | Espacio aislado de Keycloak con sus propios usuarios, roles y clientes; aquí, `saberpro`. |
+| API Gateway | Punto único de entrada que enruta las peticiones del cliente y aplica la autenticación en el borde. |
 | Argon2id | Función de derivación de claves ganadora del Password Hashing Competition, resistente a la fuerza bruta. |
 | Database per Service | Patrón en el que cada microservicio es dueño exclusivo de su almacenamiento. |
 | Puertos y adaptadores | Arquitectura hexagonal: el dominio y los casos de uso dependen de interfaces (puertos); REST, SQLite y RabbitMQ son adaptadores que las implementan. |
@@ -285,7 +303,7 @@ Matriz viva. Cambió respecto de la iteración 2: R1, R2 y R4 se atendieron en p
 |---|---|---|---|
 | Iteración 1 | Cliente JavaFX, persistencia local SQLite y patrones MVC, Observer, Pipeline y State. | §1, §6 | `README.md` (cliente); ADR-009 |
 | Iteración 2 | Servicios auth, banco, revisión y auditoría; mensajería RabbitMQ; validación embebida; ciclo de vida con State. | §3 a §9 | `docs/decisiones-iteracion-2.md`; ADR-001 a ADR-010 |
-| Iteración 3 | Servicio de simulacros (HU06, HU07); formato de evaluación (HU05.3); auditoría de accesos; puertos y adaptadores; secretos; reenvío de eventos; análisis de almacenamiento. | Todas | ADR-013 a ADR-022; `docs/patrones.md` |
+| Iteración 3 | Servicio de simulacros (HU06, HU07); formato de evaluación (HU05.3); auditoría de accesos; puertos y adaptadores; secretos; reenvío de eventos; análisis de almacenamiento; Keycloak y API Gateway. | Todas | ADR-013 a ADR-024; `docs/patrones.md` |
 | Siguiente | Pantallas del cliente para simulacros y reportes; confirmar con el profesor la limitación de SQLite (ADR-022); outbox transaccional. | §4, §6, §9 | `docs/PENDIENTES.md` |
 
 # Anexo C. Herramientas
@@ -294,9 +312,9 @@ Matriz viva. Cambió respecto de la iteración 2: R1, R2 y R4 se atendieron en p
 |---|---|---|
 | Diagramas C4 y UML de este SAD | PlantUML 1.2026.10 con la biblioteca C4 incluida | `docs/diagramas/*.puml` y `*.png` |
 | Ensamblado del documento | Python 3, pandoc y LibreOffice | `scripts/generar-sad.py` |
-| Pruebas automatizadas | JUnit 5, Spring MockMvc y Maven | `mvn test` por servicio (476 pruebas) |
+| Pruebas automatizadas | JUnit 5, Spring MockMvc y Maven | `mvn test` por servicio (689 pruebas entre servicios, gateway y cliente) |
 | Pruebas y contratos HTTP | Postman | `postman/saberpro-microservicios.postman_collection.json` |
-| Mensajería y despliegue local | Docker Compose y RabbitMQ | `docker-compose.yml`, `.env.example` |
+| Mensajería, identidad y despliegue local | Docker Compose, RabbitMQ y Keycloak | `docker-compose.yml`, `keycloak/realm-saberpro.json`, `.env.example` |
 | Control de secretos | Script de verificación | `scripts/verificar-secretos.sh` |
 | Decisiones | Markdown | `docs/adr/` |
 

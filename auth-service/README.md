@@ -37,8 +37,8 @@ Desde la carpeta `auth-service`:
 mvn test
 ```
 
-Ejecuta 21 pruebas: contrato REST con `MockMvc` (6), emision y verificacion del
-token (7) y logica de usuarios (8). Entre ellas hay una prueba de contrato con
+Ejecuta 30 pruebas: contrato REST con `MockMvc` (6), emision y verificacion del
+token (7) y logica de usuarios, incluido el aprovisionamiento en Keycloak (17). Entre ellas hay una prueba de contrato con
 un vector fijo del token, compartida con `banco-service`, para detectar cambios
 incompatibles en el formato.
 
@@ -59,9 +59,19 @@ Variables de configuracion en `src/main/resources/application.properties`:
 | `auth.db.url` | `jdbc:sqlite:auth.db` | Base de datos propia del servicio. |
 | `auth.token.secret` | sin valor por defecto (`AUTH_TOKEN_SECRET`, obligatorio) | Secreto compartido con los demás servicios; debe tener al menos 16 caracteres. Si falta, el servicio no arranca. |
 | `auth.token.ttl-minutes` | `60` | Vigencia del token en minutos. |
+| `auth.keycloak.url` | vacio (`KEYCLOAK_URL`) | Si esta vacio, el registro solo guarda en `auth.db` (pruebas y Maven local). |
+| `auth.keycloak.realm` | `saberpro` | Realm de Keycloak donde se aprovisionan los usuarios. |
+| `auth.keycloak.client-id` | `auth-service` | Cliente confidencial con permisos de administracion de usuarios. |
+| `auth.keycloak.client-secret` | sin valor por defecto (`KEYCLOAK_AUTH_CLIENT_SECRET`, obligatorio si hay URL) | Secreto del cliente de aprovisionamiento. |
 
 > Defina `AUTH_TOKEN_SECRET` en el entorno (ver el README de la raíz, «Variables de entorno») y use
-> el mismo valor en `auth-service` y en los demás servicios.
+> el mismo valor en `auth-service`, el gateway y los demás servicios.
+
+Con Keycloak configurado (ADR-023), `POST /usuarios` crea o actualiza al usuario
+en Keycloak —perfil, contraseña y rol— **antes** de guardarlo en `auth.db`; si
+Keycloak falla responde 503 y no deja una cuenta que no pueda iniciar sesión.
+El login normal del cliente es OIDC contra Keycloak a través del API Gateway
+(ADR-024); `POST /login` se conserva por compatibilidad y emite el token interno.
 
 ## Contrato de la API REST
 

@@ -1,11 +1,11 @@
 # ADR-010: Autorización de cambios de estado por rol con el patrón Strategy
 
-- **Estado:** Propuesta
+- **Estado:** Aceptada
 - **Fecha:** 2026-11-27
 
 ## Contexto
 
-El endpoint `PATCH /preguntas/{id}/estado` solo comprobaba que el rol fuera `ADMINISTRADOR`, `AUTOR_PREGUNTAS` o `REVISOR`. Cualquiera de esos roles podía hacer cualquier transición legal según la máquina de estados; por ejemplo, un autor podía publicar una pregunta aprobada o un revisor podía enviarla a revisión. La tabla de permisos por cambio de estado quedó definida para la iteración 3, pero el equipo aún debe confirmarla.
+El endpoint `PATCH /preguntas/{id}/estado` solo comprobaba que el rol fuera `ADMINISTRADOR`, `AUTOR_PREGUNTAS` o `REVISOR`. Cualquiera de esos roles podía hacer cualquier transición legal según la máquina de estados; por ejemplo, un autor podía publicar una pregunta aprobada o un revisor podía enviarla a revisión. La tabla de permisos por cambio de estado quedó definida para la iteración 3 y está confirmada: `RULES.md` documenta la versión vigente.
 
 ## Decisión
 
@@ -20,4 +20,4 @@ La máquina de estados sigue siendo la única autoridad sobre la legalidad de un
 
 ## Consecuencias
 
-Agregar un rol es agregar una estrategia y registrarla en `BancoConfig`. Los permisos quedan aislados y cubiertos por pruebas parametrizadas. El contrato HTTP no cambia salvo el nuevo `403` para un cambio legal no permitido al rol. La tabla de permisos queda en estado «Propuesta» hasta que el equipo la confirme; `RULES.md` documenta la versión vigente. Ver `banco-service/src/test/java/.../security/TransitionAuthorizerTest.java` y `banco-service/src/test/java/.../service/QuestionServiceTest.java`.
+Agregar un rol es agregar una estrategia y registrarla en `BancoConfig`. Los permisos quedan aislados y cubiertos por pruebas parametrizadas. El contrato HTTP no cambia salvo el nuevo `403` para un cambio legal no permitido al rol. `RULES.md` documenta la versión vigente de la tabla de permisos. Ver `banco-service/src/test/java/.../security/TransitionAuthorizerTest.java` y `banco-service/src/test/java/.../service/QuestionServiceTest.java`.

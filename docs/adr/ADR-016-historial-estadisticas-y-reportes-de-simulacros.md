@@ -1,6 +1,6 @@
 # ADR-016: Historial, estadísticas y reportes de simulacros
 
-- **Estado:** Propuesta
+- **Estado:** Aceptada
 - **Fecha:** 2026-12-06 (historial Git: `c784a0e`)
 
 ## Contexto

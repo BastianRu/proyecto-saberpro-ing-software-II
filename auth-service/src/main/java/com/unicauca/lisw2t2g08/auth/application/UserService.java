@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory;
 
 import com.unicauca.lisw2t2g08.auth.application.port.out.IAccessEventPublisher;
 import com.unicauca.lisw2t2g08.auth.application.port.out.LoginEvent;
+import com.unicauca.lisw2t2g08.auth.application.port.out.IIdentityProvider;
 import com.unicauca.lisw2t2g08.auth.application.port.out.IUserRepository;
 import com.unicauca.lisw2t2g08.auth.domain.AuthToken;
 import com.unicauca.lisw2t2g08.auth.application.port.out.IPasswordHasher;
@@ -32,14 +33,16 @@ public class UserService implements IUserService {
     private final IPasswordHasher passwordHasher;
     private final TokenSigner tokenSigner;
     private final IAccessEventPublisher events;
+    private final IIdentityProvider identityProvider;
     private final Clock clock;
 
     public UserService(IUserRepository userRepository, IPasswordHasher passwordHasher, TokenSigner tokenSigner,
-                       IAccessEventPublisher events, Clock clock) {
+                       IAccessEventPublisher events, IIdentityProvider identityProvider, Clock clock) {
         this.userRepository = userRepository;
         this.passwordHasher = passwordHasher;
         this.tokenSigner = tokenSigner;
         this.events = events;
+        this.identityProvider = identityProvider;
         this.clock = clock;
     }
 
@@ -56,6 +59,9 @@ public class UserService implements IUserService {
         if (!passwordErrors.isEmpty()) {
             throw new InvalidPasswordException(passwordErrors);
         }
+
+        // Primero en Keycloak: si falla, el registro no deja un usuario que no pueda iniciar sesión.
+        identityProvider.provision(login, fullName, role, rawPassword);
 
         String hashedPassword = passwordHasher.hash(rawPassword);
         User newUser = new User(login, fullName, role, UserStatus.ACTIVO, hashedPassword);

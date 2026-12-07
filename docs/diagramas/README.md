@@ -4,8 +4,8 @@ Cada diagrama es un archivo `.puml` (PlantUML) versionado; el `.png` junto a él
 
 | Archivo | Qué muestra |
 |---|---|
-| `01-contexto-c4` | C4 nivel 1: personas usuarias, sistema y broker |
-| `02-contenedores-c4` | C4 nivel 2: los cinco servicios, el cliente JavaFX, RabbitMQ y una base SQLite por servicio |
+| `01-contexto-c4` | C4 nivel 1: personas usuarias, sistema, Keycloak y broker |
+| `02-contenedores-c4` | C4 nivel 2: gateway, cinco servicios, cliente JavaFX, Keycloak, RabbitMQ y una base SQLite por servicio |
 | `03-componentes-c4` | C4 nivel 3: puertos y adaptadores de cada servicio |
 | `04-clases-banco` | Dominio del Banco: State y Pipeline de filtros |
 | `05-dominios-servicios` | Dominio de Auth, Revisión, Auditoría y Simulacro |
@@ -16,7 +16,7 @@ Cada diagrama es un archivo `.puml` (PlantUML) versionado; el `.png` junto a él
 | `10-patrones-iteracion-3` | Strategy, Builder, Template Method y Decorator |
 | `11-secuencia-simulacro` | Generar, resolver y calificar un simulacro |
 | `12-secuencia-login-auditado` | Inicio de sesión auditado y consulta del administrador |
-| `13-despliegue` | Contenedores, puertos y volúmenes de Docker Compose |
+| `13-despliegue` | Contenedores (gateway, servicios, Keycloak y RabbitMQ), puertos y volúmenes de Docker Compose |
 
 ## Regenerar los PNG
 

@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.unicauca.lisw2t2g08.auth.application.AuthenticationException;
+import com.unicauca.lisw2t2g08.auth.application.IdentityProviderException;
 import com.unicauca.lisw2t2g08.auth.application.InvalidPasswordException;
 import com.unicauca.lisw2t2g08.auth.application.UserAlreadyExistsException;
 
@@ -32,6 +33,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(InvalidPasswordException.class)
     public ResponseEntity<ErrorResponse> invalidPassword(InvalidPasswordException e) {
         return build(HttpStatus.BAD_REQUEST, e.getMessage(), e.getErrors());
+    }
+
+    @ExceptionHandler(IdentityProviderException.class)
+    public ResponseEntity<ErrorResponse> identityProvider(IdentityProviderException e) {
+        return build(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage(), List.of());
     }
 
     @ExceptionHandler({IllegalArgumentException.class, HttpMessageNotReadableException.class})
