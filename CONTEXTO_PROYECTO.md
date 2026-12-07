@@ -22,11 +22,13 @@ El proyecto aborda desde el registro seguro y control de acceso basado en roles 
 El proyecto está concebido en fases o iteraciones académicas estructuradas:
 
 ```
-[Iteración 1: Monolito en Capas] ────────> [Iteración 2: Arquitectura de Microservicios]
-  • Java SE 17 + JavaFX 21                   • Spring Boot 3.3.5
-  • SQLite monolítico (taller2.db)           • Descentralización de datos (Database-per-service)
-  • Patrones: MVC, Observer,                 • Comunicación síncrona REST + asíncrona (RabbitMQ)
-    Pipeline, State, Inversión Dep.          • auth, banco (+validación), revisión, auditoría
+[Iteración 1: Monolito] ──> [Iteración 2: Microservicios] ──> [Iteración 3: Simulacros + Identidad + Gateway]
+  • Java SE 17 + JavaFX 21      • Spring Boot 3.3.5               • + simulacro-service (8085)
+  • SQLite monolítico           • Database-per-service            • + Strategy, Builder, Template Method, Decorator
+  • MVC, Observer, Pipeline,    • REST + RabbitMQ                 • + Puertos y adaptadores (hexagonal)
+    State, Inversión Dep.       • auth, banco, revisión,          • + Keycloak (OIDC) y API Gateway (8080)
+                                  auditoría                       • + Secretos fuera del repo, outbox de eventos
+                                                                  • + Auditoría de accesos, formato de evaluación
 ```
 
 ### Iteración 1: Monolito en Capas y Patrones de Diseño
@@ -54,7 +56,15 @@ El proyecto está concebido en fases o iteraciones académicas estructuradas:
   2. **`banco-service` (Puerto 8082):** preguntas, validación estructural embebida (pipeline de 7 filtros), ciclo de vida con patrón State, consulta multicriterio, matriz de roles y publicación de eventos `QuestionCreated` y `QuestionStateChanged`. Base de datos `banco.db`.
   3. **`revision-service` (Puerto 8083):** consume `QuestionStateChanged`, crea revisiones y, cuando un revisor emite su dictamen, llama por REST al Banco para ejecutar la transición. Base de datos `revision.db`.
   4. **`auditoria-service` (Puerto 8084):** consume los eventos del Banco de forma idempotente y expone el historial. Base de datos `auditoria.db`.
-  5. **Cliente de Escritorio (`src/`):** aplicación JavaFX que consume los servicios por REST con el token Bearer del usuario: login (`RestAuthClient`), banco de preguntas y estadísticas (`RestQuestionService`), historial de estados (Auditoría) y revisión por pares (`RestReviewClient`, solo `REVISOR` y `ADMINISTRADOR`). Ya no tiene base de datos de preguntas propia (ADR-009).
+  5. **`simulacro-service` (Puerto 8085, iteración 3):** generación de simulacros con preguntas publicadas (HU06.1), resolución con tiempo máximo y calificación automática (HU06.2), historial (HU06.3), estadísticas individuales y fortalezas y debilidades por competencia (HU07.1, HU07.2) y reportes para docentes y administradores (HU07.3). Patrones Strategy y Builder (ADR-014), Template Method (ADR-019). Base de datos `simulacro.db`.
+  6. **Cliente de Escritorio (`src/`):** aplicación JavaFX que consume los servicios por REST con el token Bearer del usuario: login (`RestAuthClient`), banco de preguntas y estadísticas (`RestQuestionService`), historial de estados (Auditoría), revisión por pares (`RestReviewClient`, solo `REVISOR` y `ADMINISTRADOR`) y simulacros/estadísticas/reportes (`RestSimulacroClient`, `RestPerformanceClient`). Ya no tiene base de datos de preguntas propia (ADR-009).
+
+### Iteración 3: Identidad Estándar, API Gateway y Simulacros
+* **Enfoque:** cumplir los requisitos de la tercera entrega sin reescribir los cinco servicios: proveedor de identidad estándar, entrada única y refactorización hexagonal ya aplicada.
+* **Keycloak (ADR-023):** realm versionado `keycloak/realm-saberpro.json` con los cinco roles como roles de realm, clientes OIDC `saberpro-cli` (cliente de escritorio) y `auth-service` (aprovisionamiento con `manage-users`) y cinco usuarios de demostración. El login del cliente es OIDC; `auth-service` crea o actualiza al usuario en Keycloak antes de guardarlo en `auth.db`.
+* **API Gateway (ADR-024):** `gateway-service` (Spring Cloud Gateway, puerto 8080) enruta por prefijo, valida el JWT RS256 de Keycloak contra el JWKS del realm y lo canjea por el token HMAC interno que los servicios ya verifican. El cliente solo conoce el puerto 8080; un JWT presentado directamente a un servicio se rechaza.
+* **Patrones y tácticas:** puertos y adaptadores en los cinco servicios (ADR-013), Strategy, Builder, Template Method y Decorator, outbox con reenvío (ADR-021), secretos por entorno (ADR-018) y auditoría de accesos (ADR-020).
+* **Despliegue:** un solo `docker compose up -d --build` levanta RabbitMQ, Keycloak, el gateway y los cinco servicios.
 
 ---
 
@@ -203,26 +213,38 @@ classDiagram
 flowchart TD
     Cliente["Cliente (JavaFX / Postman)"]
 
+    subgraph Borde["Borde"]
+        GW["gateway-service :8080\nValida JWT y emite token interno"]
+        KC["Keycloak :8086\nrealm saberpro (OIDC)"]
+    end
+
     subgraph Servicios["Microservicios (Spring Boot)"]
-        Auth["auth-service :8081\nUsuarios, login, token firmado"]
+        Auth["auth-service :8081\nUsuarios y aprovisionamiento"]
         Banco["banco-service :8082\nPreguntas + validación embebida\nState pattern"]
         Rev["revision-service :8083\nRevisión por pares"]
         Aud["auditoria-service :8084\nHistorial (idempotente)"]
+        Sim["simulacro-service :8085\nSimulacros y reportes"]
     end
 
     MQ[("RabbitMQ\nexchange saberpro.events")]
 
-    Cliente -- "POST /login" --> Auth
-    Cliente -- "REST + Bearer" --> Banco
-    Cliente -- "REST + Bearer" --> Rev
-    Cliente -- "GET /auditoria/preguntas/id" --> Aud
+    Cliente -- "login OIDC" --> GW
+    GW -- "/sso/**" --> KC
+    Cliente -- "REST + JWT" --> GW
+    GW -- "REST + token interno" --> Auth
+    GW -- "REST + token interno" --> Banco
+    GW -- "REST + token interno" --> Rev
+    GW -- "REST + token interno" --> Aud
+    GW -- "REST + token interno" --> Sim
+    Auth -- "admin API: alta de usuario" --> KC
     Banco -- "question.created\nquestion.state-changed" --> MQ
     MQ -- "question.state-changed" --> Rev
     MQ -- "question.*" --> Aud
-    Rev -- "PATCH /preguntas/id/estado (token del revisor)" --> Banco
+    Rev -- "PATCH /preguntas/id/estado" --> Banco
+    Sim -- "GET /preguntas publicadas" --> Banco
 ```
 
-Banco, Revisión y Auditoría **verifican el token localmente** (mismo secreto que `auth-service`), sin llamarlo en cada petición.
+Keycloak emite el JWT; el gateway lo valida y **canjea por el token interno** que Banco, Revisión, Auditoría y Simulacros verifican localmente con el mismo secreto. Los servicios no ven el JWT ni consultan a Keycloak por petición.
 
 ### Flujo de una pregunta
 1. El autor crea la pregunta (`POST /preguntas`). El Banco la valida, la guarda en `BORRADOR` y publica `QuestionCreated`.
@@ -237,21 +259,24 @@ Cada servicio tiene su propio `README.md` con endpoints, reglas y ejecución.
 
 | Servicio | Puerto | Persistencia | Entrada | Salida |
 |---|---|---|---|---|
-| `auth-service` | 8081 | `auth.db` | REST | token firmado |
+| `keycloak` | 8086 | realm versionado | OIDC | JWT RS256 |
+| `gateway-service` | 8080 | — | REST + JWT | REST + token interno |
+| `auth-service` | 8081 | `auth.db` | REST | token interno; alta en Keycloak |
 | `banco-service` | 8082 | `banco.db` | REST | eventos a RabbitMQ |
 | `revision-service` | 8083 | `revision.db` | REST + cola `revision.preguntas` | REST hacia el Banco |
 | `auditoria-service` | 8084 | `auditoria.db` | cola `auditoria.preguntas` + REST | — |
+| `simulacro-service` | 8085 | `simulacro.db` | REST | REST hacia el Banco |
 
 **Matriz de roles en el Banco:** crear y editar, `ADMINISTRADOR` y `AUTOR_PREGUNTAS`; cambiar estado, `ADMINISTRADOR`, `AUTOR_PREGUNTAS` y `REVISOR`; consultar, cualquier usuario autenticado.
 
-**Herramientas:** `docker-compose.yml` (RabbitMQ) y la colección de Postman `postman/saberpro-microservicios.postman_collection.json`.
+**Herramientas:** `docker-compose.yml` (RabbitMQ, Keycloak, gateway y servicios) y la colección de Postman `postman/saberpro-microservicios.postman_collection.json`.
 
 ---
 
 ## 6. Modelo de Datos Relacional
 
 ### Esquema Inicial (Monolito) y Descentralizado
-En la Iteración 1, las tablas residen en `taller2.db`. En la Iteración 2, `users` reside en `auth.db`, `questions` y `question_options` en `banco.db`, y el historial de cambios de estado (`question_state_history` del monolito) pasa a `audit_records` en `auditoria.db`, alimentada por eventos. `revision-service` agrega `reviews` y `processed_events` en `revision.db`. Entre servicios solo se referencia por identificador, sin llaves foráneas.
+En la Iteración 1, las tablas residen en `taller2.db`. En la Iteración 2, `users` reside en `auth.db`, `questions` y `question_options` en `banco.db`, y el historial de cambios de estado (`question_state_history` del monolito) pasa a `audit_records` en `auditoria.db`, alimentada por eventos. `revision-service` agrega `reviews`, `review_evaluations` y `processed_events` en `revision.db`. En la Iteración 3, `simulacro-service` agrega `simulacros` y `simulacro_questions` en `simulacro.db`. Entre servicios solo se referencia por identificador, sin llaves foráneas.
 
 ```mermaid
 erDiagram
@@ -352,7 +377,7 @@ proyecto-saberpro-ing-software-II/
 │   │   ├── main/                       # MainApp (ensamblador e inyector de dependencias)
 │   │   ├── service/                    # IQuestionService, IReviewService, UserService, excepciones
 │   │   └── ui/                         # Vistas JavaFX y QuestionController (MVC)
-│   └── test/java/                      # 110 pruebas del cliente (servidores HTTP falsos)
+│   └── test/java/                      # 156 pruebas del cliente (servidores HTTP falsos)
 │
 ├── pom.xml                             # Configuración Maven principal del cliente/monolito
 └── README.md                           # Guía general de ejecución y resumen del proyecto
@@ -365,7 +390,10 @@ proyecto-saberpro-ing-software-II/
 ### Prerrequisitos
 * **Java Development Kit (JDK):** Versión 17 o superior.
 * **Apache Maven:** Versión 3.8 o superior.
-* **RabbitMQ** (para mensajería en `banco-service`): Corriendo en `localhost:5672`.
+* **Docker y Docker Compose:** para RabbitMQ y Keycloak (o el sistema completo).
+* **RabbitMQ:** `localhost:5672` (mensajería del Banco y de Auth).
+* **Keycloak:** `localhost:8086` (login OIDC). Sin él, el cliente no puede iniciar sesión.
+* **Variables de entorno:** `.env` copiado de `.env.example` con `AUTH_TOKEN_SECRET`, `RABBITMQ_PASSWORD`, `KEYCLOAK_ADMIN_PASSWORD` y `KEYCLOAK_AUTH_CLIENT_SECRET`.
 
 ### 1. Ejecutar el Cliente Gráfico (JavaFX)
 Requiere los servicios arriba (ver `docs/EJECUCION.md`, «Cliente de escritorio»). Desde la raíz del repositorio:
@@ -374,20 +402,25 @@ mvn clean compile
 mvn javafx:run
 ```
 
-### 2. Ejecutar `auth-service`
+### 2. Ejecutar Keycloak y `auth-service`
 ```bash
+docker compose up -d keycloak
 cd auth-service
 mvn spring-boot:run
 ```
-*Disponible en:* `http://localhost:8081`
+*Disponible en:* `http://localhost:8081`; el realm se administra en `http://localhost:8086`.
 
-### 3. Ejecutar el resto de los servicios
+### 3. Ejecutar el resto de los servicios y el gateway
 ```bash
-docker compose up -d        # RabbitMQ (puertos 5672 y 15672)
+docker compose up -d        # RabbitMQ (5672, 15672) y Keycloak (8086)
 cd banco-service     && mvn spring-boot:run   # http://localhost:8082
 cd revision-service  && mvn spring-boot:run   # http://localhost:8083
 cd auditoria-service && mvn spring-boot:run   # http://localhost:8084
+cd simulacro-service && mvn spring-boot:run   # http://localhost:8085
+cd gateway-service   && mvn spring-boot:run   # http://localhost:8080 (entrada del cliente)
 ```
+
+Para el sistema completo en un solo comando: `cp .env.example .env`, complete los valores y ejecute `docker compose up -d --build`.
 
 ### 4. Ejecutar Pruebas Unitarias
 Para correr la suite de pruebas en cualquier módulo:

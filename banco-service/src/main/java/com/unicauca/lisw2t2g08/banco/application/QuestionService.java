@@ -64,8 +64,8 @@ public class QuestionService implements IQuestionService {
         if (!repository.save(question)) {
             throw new IllegalStateException("No fue posible guardar la pregunta " + question.getId());
         }
-        publishSafely(() -> events.publish(new QuestionCreatedEvent(
-                newEventId(), question.getId(), usernameOrSystem(username), Instant.now(clock))));
+        events.publish(new QuestionCreatedEvent(
+                newEventId(), question.getId(), usernameOrSystem(username), Instant.now(clock)));
         return question;
     }
 
@@ -124,9 +124,9 @@ public class QuestionService implements IQuestionService {
         if (!repository.update(question)) {
             throw new IllegalStateException("No fue posible actualizar la pregunta " + id);
         }
-        publishSafely(() -> events.publish(new QuestionStateChangedEvent(
+        events.publish(new QuestionStateChangedEvent(
                 newEventId(), id, previous.getCode(), question.getState().getCode(),
-                usernameOrSystem(username), Instant.now(clock))));
+                usernameOrSystem(username), Instant.now(clock)));
         return question;
     }
 
@@ -136,17 +136,6 @@ public class QuestionService implements IQuestionService {
         return new QuestionStatistics(counts);
     }
 
-    // El cambio ya está guardado: si publicar falla no se revierte, solo se deja constancia.
-    // Que el broker esté caído ya no pierde el evento: ReliableEventPublisher lo guarda y lo reenvía
-    // (SCRUM-70). Esto solo atrapa lo que ni siquiera ese publicador pudo manejar, por ejemplo que
-    // la base de datos también falle al guardar el evento pendiente.
-    private void publishSafely(Runnable publication) {
-        try {
-            publication.run();
-        } catch (RuntimeException e) {
-            log.warn("No se pudo publicar el evento; los consumidores no se enterarán de este cambio", e);
-        }
-    }
 
     private static void requireDraft(QuestionDraft draft) {
         if (draft == null) {

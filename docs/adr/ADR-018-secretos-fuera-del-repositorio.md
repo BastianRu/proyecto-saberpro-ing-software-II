@@ -1,6 +1,6 @@
 # ADR-018: Secretos fuera del repositorio
 
-- **Estado:** Propuesta
+- **Estado:** Aceptada
 - **Fecha:** 2026-12-06 (historial Git: `95f5520`)
 
 ## Contexto
@@ -17,6 +17,10 @@ El riesgo de un valor por defecto no es el desarrollo local sino el olvido: quie
 - **El usuario `guest` se conserva** como valor por defecto del usuario: es el de fábrica de RabbitMQ y no es secreto. Lo que se retira es la contraseña.
 - **Las pruebas definen su propio secreto** (`@SpringBootTest(properties = …)`), de modo que `mvn test` no necesita nada del entorno.
 - **Un verificador repetible**, `scripts/verificar-secretos.sh`, falla si un archivo versionado vuelve a tener un valor por defecto de secreto o un archivo de claves.
+
+## Ampliación de la iteración 3 (ADR-023)
+
+Keycloak agrega dos secretos más, con el mismo criterio: `KEYCLOAK_AUTH_CLIENT_SECRET` (cliente de aprovisionamiento) y `KEYCLOAK_ADMIN_PASSWORD` (consola). El realm versionado trae el marcador `__AUTH_CLIENT_SECRET__` y el contenedor lo sustituye desde el entorno al arrancar; Compose exige ambas variables con `${...:?mensaje}`. `scripts/verificar-secretos.sh` sigue comprobando que no se cuele un valor real en archivos versionados.
 
 ## Alternativas consideradas
 

@@ -1,7 +1,8 @@
 # Proyecto Banco de Preguntas Pruebas Saber Pro
 
-> **Aviso de vigencia:** `src/` es el cliente de escritorio JavaFX. Nació como la **primera iteración** (monolito con SQLite) y desde SCRUM-68 consume los servicios por REST.
-> La implementación de la segunda iteración se compone de `auth-service` (8081),
+> **Aviso de vigencia:** `src/` es el cliente de escritorio JavaFX. Nació como la **primera iteración** (monolito con SQLite) y desde SCRUM-68 consume los servicios por REST a través del API Gateway (8080).
+> La implementación se compone de `keycloak` (8086, proveedor de identidad OIDC),
+> `gateway-service` (8080, API Gateway), `auth-service` (8081),
 > `banco-service` (8082), `revision-service` (8083), `auditoria-service` (8084) y
 > `simulacro-service` (8085, iteración 3).
 > La validación estructural se ejecuta como pipeline embebido en `banco-service`; ya
@@ -135,27 +136,32 @@ estadísticas).
 
 ## Iteración 2: microservicios
 
-El dominio se reparte en cinco servicios Spring Boot (base de datos SQLite propia cada uno) que se comunican por REST
-y por eventos en RabbitMQ:
+El dominio se reparte en cinco servicios de negocio Spring Boot (base de datos SQLite propia cada uno) que se comunican
+por REST y por eventos en RabbitMQ, con Keycloak como proveedor de identidad y un API Gateway como única entrada:
 
 | Servicio | Puerto | Responsabilidad |
 |---|---|---|
-| `auth-service` | 8081 | Usuarios, login y token firmado |
+| `keycloak` | 8086 | Proveedor de identidad OIDC: login, roles y JWT |
+| `gateway-service` | 8080 | API Gateway: enruta y canjea el JWT por el token interno |
+| `auth-service` | 8081 | Usuarios, aprovisionamiento en Keycloak y token interno |
 | `banco-service` | 8082 | Preguntas, validación estructural embebida, ciclo de vida (patrón State), roles |
 | `revision-service` | 8083 | Revisión por pares; ejecuta aprobar/rechazar en el Banco |
 | `auditoria-service` | 8084 | Historial de preguntas a partir de los eventos del Banco |
 | `simulacro-service` | 8085 | Simulacros: genera, resuelve y califica simulacros con preguntas publicadas (patrones Strategy y Builder) |
 
 ```bash
-docker compose up -d --build                 # RabbitMQ y los cinco servicios (8081-8085)
-mvn javafx:run                               # cliente de escritorio (auth, banco, revisión y auditoría por REST)
+cp .env.example .env                         # complete los valores (ver «Variables de entorno»)
+docker compose up -d --build                 # RabbitMQ, Keycloak, gateway y los cinco servicios
+mvn javafx:run                               # cliente de escritorio; habla solo con el gateway (8080)
 ```
 
-Para ejecutar los servicios manualmente con Maven (levantando solo RabbitMQ en contenedor):
+Usuarios de demostración del realm: `admin`, `autor`, `revisor`, `docente` y `estudiante`, todos con contraseña `Clave123!`.
+
+Para ejecutar los servicios manualmente con Maven (levantando RabbitMQ y Keycloak en contenedor):
 
 ```bash
-docker compose up -d rabbitmq
-cd auth-service && mvn spring-boot:run       # y lo mismo en banco-, revision- y auditoria-service
+docker compose up -d rabbitmq keycloak
+cd auth-service && mvn spring-boot:run       # y lo mismo en banco-, revision-, auditoria-, simulacro- y gateway-service
 ```
 
 ## Variables de entorno (secretos y broker)
@@ -167,7 +173,10 @@ y nadie puede falsificar tokens con un valor que se lea en GitHub.
 
 | Variable | Uso | Obligatoria | Por defecto |
 |---|---|---|---|
-| `AUTH_TOKEN_SECRET` | Firma (auth) y verificación (banco, revisión, auditoría, simulacros) del token. Mínimo 16 caracteres. | Sí | — |
+| `AUTH_TOKEN_SECRET` | Firma (gateway) y verificación (banco, revisión, auditoría, simulacros) del token interno. Mínimo 16 caracteres. | Sí | — |
+| `KEYCLOAK_ADMIN_PASSWORD` | Administrador de la consola de Keycloak. | Sí (contenedor de Keycloak) | — |
+| `KEYCLOAK_AUTH_CLIENT_SECRET` | Secreto del cliente con el que `auth-service` aprovisiona usuarios. | Sí (Keycloak y auth) | — |
+| `KEYCLOAK_ISSUER` | Emisor del JWT que valida el gateway. | No | `http://localhost:8086/realms/saberpro` |
 | `RABBITMQ_PASSWORD` | Contraseña del broker. | Sí (banco, revisión, auditoría y el contenedor del broker) | — |
 | `RABBITMQ_USERNAME` | Usuario del broker. `guest` es el de fábrica de RabbitMQ y no es secreto. | No | `guest` |
 | `RABBITMQ_HOST` | Host del broker AMQP. | No | `localhost` |

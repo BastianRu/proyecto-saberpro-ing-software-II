@@ -1,6 +1,6 @@
 # ADR-014: Servicio de simulacros con Strategy y Builder
 
-- **Estado:** Propuesta
+- **Estado:** Aceptada
 - **Fecha:** 2026-12-06 (historial Git: `b8ec614`)
 
 ## Contexto

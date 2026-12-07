@@ -7,6 +7,11 @@ node "Equipo del desarrollador" {
       [Exchange topic saberpro.events]
     }
     database "rabbitmq-data" as v0
+    node "keycloak (keycloak:26.0) :8086" as kc {
+      [Realm saberpro]
+    }
+    database "keycloak-data" as vk
+    node "gateway-service :8080" as gw
     node "auth-service :8081" as a
     node "banco-service :8082" as b
     node "revision-service :8083" as r
@@ -21,6 +26,7 @@ node "Equipo del desarrollador" {
   node "Cliente JavaFX\n(mvn javafx:run)" as ui
 }
 rmq --> v0
+kc --> vk
 a --> va
 b --> vb
 r --> vr
@@ -32,15 +38,20 @@ r ..> rmq : AMQP 5672
 u ..> rmq : AMQP 5672
 r ..> b : REST
 s ..> b : REST
-ui ..> a : REST (login)
-ui ..> b : REST
-ui ..> r : REST
-ui ..> u : REST
+gw ..> kc : OIDC 8086
+gw ..> a : REST
+gw ..> b : REST
+gw ..> r : REST
+gw ..> u : REST
+gw ..> s : REST
+a ..> kc : API admin
+ui ..> gw : HTTPS 8080
 note bottom
 Cada servicio se construye con su propio Dockerfile (Maven + JRE 17).
-AUTH_TOKEN_SECRET y RABBITMQ_PASSWORD se leen de .env;
-sin ellos Compose no arranca (ADR-018). Un puerto fijo por servicio y
-una sola copia de cada uno (ADR-022).
+AUTH_TOKEN_SECRET, RABBITMQ_PASSWORD, KEYCLOAK_ADMIN_PASSWORD y
+KEYCLOAK_AUTH_CLIENT_SECRET se leen de .env; sin ellos Compose no
+arranca (ADR-018). El cliente solo usa el puerto 8080. Un puerto fijo
+por servicio y una sola copia de cada uno (ADR-022).
 Respaldo: docker-compose.yml, */Dockerfile, .env.example.
 end note
 @enduml

@@ -47,7 +47,7 @@ Otros puntos comunes: el token HMAC es sin estado (las copias lo verifican con e
 
 **Recomendación: C (PostgreSQL).** Soporta `ON CONFLICT`, secuencias, `SKIP LOCKED` y bloqueo de filas, que son justo lo que piden las invariantes de §3; el SAD ya lo menciona junto a MariaDB como expectativa a validar frente al enunciado (ADR-002), y Spring Boot lo integra con un pool de conexiones (HikariCP) sin código propio. D es equivalente y válida si el enunciado exige MariaDB; la diferencia de esfuerzo es pequeña.
 
-Se propone **conservar el adaptador SQLite** y añadir el de PostgreSQL, elegido por configuración: las 476 pruebas actuales de los cinco servicios (la mayoría sin base de datos y el resto con SQLite en memoria) siguen corriendo sin Docker, y el adaptador nuevo se prueba aparte.
+Se propone **conservar el adaptador SQLite** y añadir el de PostgreSQL, elegido por configuración: las 522 pruebas actuales de los cinco servicios (la mayoría sin base de datos y el resto con SQLite en memoria) siguen corriendo sin Docker, y el adaptador nuevo se prueba aparte.
 
 ## 5. Esfuerzo estimado (opción C)
 

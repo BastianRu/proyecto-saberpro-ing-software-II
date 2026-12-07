@@ -15,6 +15,10 @@ Auth emite tokens con payload codificado en base64url (`login|ROL|vencimiento`) 
 
 Las fuentes especificadas documentan token compartido frente a validación remota en cada servicio; no se agregan alternativas externas.
 
+## Actualización de la iteración 3 (ADR-023 y ADR-024)
+
+Con Keycloak como proveedor de identidad, el token de este ADR deja de ser el que recibe el usuario: el cliente presenta un JWT de Keycloak y el API Gateway lo verifica y emite el token HMAC de este ADR hacia los servicios. El formato, el secreto y los verificadores se mantienen; lo que cambia es quién lo emite (gateway) y con qué vigencia (10 minutos por defecto).
+
 ## Consecuencias
 
-Se evita una llamada síncrona a Auth por petición, a costa de distribuir una configuración secreta y coordinar su rotación. Los verificadores deben conservar el mismo formato y criterio de reloj. El valor actual es de desarrollo y no debe asumirse válido para producción.
+Se evita una llamada síncrona a Auth por petición, a costa de distribuir una configuración secreta y coordinar su rotación. Los verificadores deben conservar el mismo formato y criterio de reloj. El valor actual se entrega por entorno (ADR-018) y no debe asumirse válido para producción.

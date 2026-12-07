@@ -14,7 +14,9 @@ import org.springframework.context.annotation.Configuration;
 
 import com.unicauca.lisw2t2g08.auth.adapter.out.messaging.RabbitAccessEventPublisher;
 import com.unicauca.lisw2t2g08.auth.adapter.out.security.Argon2PasswordHasher;
+import com.unicauca.lisw2t2g08.auth.adapter.out.identity.KeycloakIdentityProvider;
 import com.unicauca.lisw2t2g08.auth.application.port.out.IAccessEventPublisher;
+import com.unicauca.lisw2t2g08.auth.application.port.out.IIdentityProvider;
 import com.unicauca.lisw2t2g08.auth.application.port.out.IUserRepository;
 import com.unicauca.lisw2t2g08.auth.adapter.out.persistence.SQLiteUserRepository;
 import com.unicauca.lisw2t2g08.auth.application.port.out.IPasswordHasher;
@@ -57,9 +59,24 @@ public class AuthConfig {
     }
 
     @Bean
+    public IIdentityProvider identityProvider(@Value("${auth.keycloak.url:}") String url,
+                                              @Value("${auth.keycloak.realm}") String realm,
+                                              @Value("${auth.keycloak.client-id}") String clientId,
+                                              @Value("${auth.keycloak.client-secret:}") String clientSecret) {
+        if (url.isBlank()) {
+            // Sin Keycloak configurado (pruebas o ejecución local con Maven) el registro solo usa auth.db
+            return (login, fullName, role, password) -> { };
+        }
+        if (clientSecret.isBlank()) {
+            throw new IllegalStateException("Falta KEYCLOAK_AUTH_CLIENT_SECRET: Keycloak lo exige para aprovisionar usuarios");
+        }
+        return new KeycloakIdentityProvider(url, realm, clientId, clientSecret);
+    }
+
+    @Bean
     public IUserService userService(IUserRepository repository, IPasswordHasher hasher, TokenSigner signer,
-                                    IAccessEventPublisher events) {
-        return new UserService(repository, hasher, signer, events, Clock.systemUTC());
+                                    IAccessEventPublisher events, IIdentityProvider identityProvider) {
+        return new UserService(repository, hasher, signer, events, identityProvider, Clock.systemUTC());
     }
 
     private static void initializeSchema(Connection connection) throws SQLException {

@@ -17,6 +17,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.unicauca.lisw2t2g08.auth.application.port.out.IIdentityProvider;
 import com.unicauca.lisw2t2g08.auth.application.port.out.IUserRepository;
 import com.unicauca.lisw2t2g08.auth.application.port.out.LoginEvent;
 import com.unicauca.lisw2t2g08.auth.domain.AuthToken;
@@ -27,10 +28,24 @@ import com.unicauca.lisw2t2g08.auth.domain.UserStatus;
 
 class UserServiceTest {
 
+    private static final class RecordingIdentityProvider implements IIdentityProvider {
+        final List<String> provisioned = new java.util.ArrayList<>();
+        RuntimeException failWith;
+
+        @Override
+        public void provision(String login, String fullName, Role role, String rawPassword) {
+            if (failWith != null) {
+                throw failWith;
+            }
+            provisioned.add(login + "|" + role + "|" + rawPassword);
+        }
+    }
+
     private IUserRepository repository;
     private TokenSigner signer;
     private UserService service;
     private RecordingAccessEventPublisher events;
+    private RecordingIdentityProvider identityProvider;
 
     @BeforeEach
     void setUp() {
@@ -42,7 +57,8 @@ class UserServiceTest {
         Clock clock = Clock.fixed(Instant.parse("2026-10-31T10:00:00Z"), ZoneOffset.UTC);
         signer = new TokenSigner("secreto-de-prueba-123456", Duration.ofMinutes(30), clock);
         events = new RecordingAccessEventPublisher();
-        service = new UserService(repository, hasher, signer, events, clock);
+        identityProvider = new RecordingIdentityProvider();
+        service = new UserService(repository, hasher, signer, events, identityProvider, clock);
     }
 
     @Test
@@ -51,6 +67,22 @@ class UserServiceTest {
 
         assertEquals(UserStatus.ACTIVO, user.getStatus());
         assertNotEquals("Clave123!", user.getHashedPassword());
+    }
+
+    @Test
+    void registraTambienEnElProveedorDeIdentidadConRolYContrasena() {
+        service.register("jperez", "Juan Pérez", Role.DOCENTE, "Clave123!");
+
+        assertEquals(List.of("jperez|DOCENTE|Clave123!"), identityProvider.provisioned);
+    }
+
+    @Test
+    void siElProveedorDeIdentidadFallaNoGuardaElUsuario() {
+        identityProvider.failWith = new IdentityProviderException("Keycloak caído");
+
+        assertThrows(IdentityProviderException.class,
+                () -> service.register("jperez", "Juan Pérez", Role.DOCENTE, "Clave123!"));
+        assertFalse(repository.existByLogin("jperez"));
     }
 
     @Test

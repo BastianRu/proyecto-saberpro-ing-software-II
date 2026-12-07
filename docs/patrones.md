@@ -70,6 +70,8 @@ Ficha de cada patrón GoF nuevo: el problema que resuelve, la solución, las cla
 | Pipeline de filtros (validación estructural) | [ADR-007](adr/ADR-007-pipeline-filtros.md) |
 | Strategy (autorización de cambios de estado por rol) | [ADR-010](adr/ADR-010-autorizacion-transiciones-por-rol.md) |
 | Puertos y adaptadores (arquitectura hexagonal) | [ADR-013](adr/ADR-013-puertos-adaptadores-banco.md) |
+| API Gateway con canje de token (borde) | [ADR-024](adr/ADR-024-api-gateway.md) |
+| Proveedor de identidad externo con OIDC | [ADR-023](adr/ADR-023-keycloak-proveedor-identidad.md) |
 
 ## Pendiente
 

@@ -1,6 +1,6 @@
 # ADR-015: Resolución y calificación de simulacros
 
-- **Estado:** Propuesta
+- **Estado:** Aceptada
 - **Fecha:** 2026-12-06 (historial Git: `bbf58ab`)
 
 ## Contexto

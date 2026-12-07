@@ -4,8 +4,8 @@
 
 Historias de usuario HU01 a HU04 (requisitos funcionales RF-01 a RF-15).
 
-- HU05 (revisión por pares) se implementa solo en lo necesario para ejecutar las transiciones `EN_REVISION`, `APROBADA` y `RECHAZADA`. No se implementan RF-16 (asignación de revisores) ni RF-17 (formato de evaluación).
-- HU06 a HU08 quedan fuera. Esto incluye RF-29 y RF-30 (trazabilidad de modificaciones de contenido).
+- HU05 (revisión por pares) se implementa en lo necesario para ejecutar las transiciones `EN_REVISION`, `APROBADA` y `RECHAZADA`. **Iteración 3:** RF-16 (asignación manual de revisores por un administrador) y RF-17 (formato de evaluación obligatorio) quedaron implementados (ADR-017); la asignación automática sigue fuera de alcance.
+- **Iteración 3:** HU06 (simulacros) y HU07 (seguimiento académico) quedaron implementados en `simulacro-service` (ADR-014, ADR-015, ADR-016). RF-29 y RF-30 (trazabilidad de modificaciones de contenido) siguen fuera: hoy se registran la creación y los cambios de estado, no cada edición de contenido.
 
 ## 2. Diferencias respecto al documento de arquitectura inicial
 
@@ -34,6 +34,8 @@ Ramas no integradas, por no pertenecer a HU01 a HU04: `taller10-jpa` (banco con 
 
 **Token.** `base64url(login|ROL|vencimiento).base64url(HMAC-SHA256)`. El vencimiento se emite en UTC sin zona explícita. Banco, Revisión y Auditoría lo verifican con el secreto compartido `auth.token.secret`, sin consultar a `auth-service`. Un emisor o verificador que use hora local acepta o rechaza tokens de forma incorrecta.
 
+**Iteración 3:** el usuario ya no recibe este token. El cliente inicia sesión por OIDC contra Keycloak y recibe un JWT; el API Gateway lo valida y emite este token interno hacia los servicios (ADR-023, ADR-024). `auth-service` conserva el endpoint `/login` por compatibilidad.
+
 **Eventos.** Exchange `saberpro.events` (tipo topic). Cada evento incluye `eventId` (UUID), usado por el consumidor para descartar entregas duplicadas.
 
 | Clave de enrutamiento | Campos | Cola consumidora |
@@ -53,7 +55,7 @@ Los estados viajan como texto. Los servicios no comparten clases: cada consumido
 | `PATCH /preguntas/{id}/estado` | `ADMINISTRADOR`, `AUTOR_PREGUNTAS`, `REVISOR` |
 | Consultas | cualquier usuario autenticado |
 
-Sin token válido se responde 401; con token y sin rol, 403. La autorización de Revisión exige `REVISOR` o `ADMINISTRADOR`. La autorización detallada corresponde a la iteración 3.
+Sin token válido se responde 401; con token y sin rol, 403. La autorización de Revisión exige `REVISOR` o `ADMINISTRADOR`. La matriz por endpoint quedó implementada en la iteración 3 (ADR-010, `RULES.md`).
 
 ## 6. Limitaciones conocidas
 
@@ -61,13 +63,15 @@ Sin token válido se responde 401; con token y sin rol, 403. La autorización de
 - **Consistencia de Revisión.** Revisión llama al Banco y luego persiste localmente. Si la persistencia local falla después de que el Banco aceptó la transición, la revisión queda desactualizada.
 - **SQLite.** El enunciado sugiere MariaDB o Postgres y exige justificar la elección. SQLite con una conexión compartida y métodos `synchronized` no permite varias instancias de un servicio sobre un mismo archivo, lo que limita RNF-17 y RNF-18. Requiere justificación escrita o migración.
 - **Eventos de las preguntas de ejemplo.** `banco.sample-data.enabled=true` inserta preguntas sin publicar eventos; una pregunta sembrada en `PENDIENTE_REVISION` no tiene revisión asociada.
-- **Cliente JavaFX.** Resuelto en la iteración 3 (SCRUM-68, ADR-009): el cliente usa Auth, Banco, Revisión y Auditoría por REST. Quedan sin pantalla simulacros, estadísticas individuales y reportes.
+- **Cliente JavaFX.** Resuelto en la iteración 3 (SCRUM-68, ADR-009): el cliente usa Auth, Banco, Revisión, Auditoría y Simulacros por REST, y tiene pantallas de simulacros, estadísticas individuales y reportes (`SimulacroView`, `PerformanceView`, `ReportsView`).
 
 ## 7. Requisitos pendientes fuera de alcance
 
-- RF-16, RF-17: asignación de revisores y formato de evaluación (HU05).
-- RF-29, RF-30: trazabilidad de ediciones de contenido (HU08). Hoy se registran la creación y los cambios de estado.
-- RNF-09: eventos de inicio de sesión y de acciones de revisión en la auditoría.
+- RF-29, RF-30: trazabilidad de ediciones de contenido (HU08). Hoy se registran la creación y los cambios de estado, no cada modificación de contenido.
+- Asignación automática de revisores (HU05 avanzada).
+- Escalabilidad con varias instancias (RNF-17, RNF-18, QS14): limitación aceptada por decisión (ADR-022).
+
+**Resueltos en la iteración 3:** RF-16 (asignación manual de revisores), RF-17 (formato de evaluación, ADR-017), RF-21 a RF-28 (simulacros y seguimiento, ADR-014 a ADR-016), RNF-09 (auditoría de accesos y acciones de revisión, ADR-020).
 
 ## 8. Ejecución
 

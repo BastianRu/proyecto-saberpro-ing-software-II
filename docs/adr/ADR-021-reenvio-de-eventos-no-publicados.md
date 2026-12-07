@@ -1,6 +1,6 @@
 # ADR-021: Reenvío de eventos que no se pudieron publicar
 
-- **Estado:** Propuesta
+- **Estado:** Aceptada
 - **Fecha:** 2026-12-06 (historial Git: `9140bb4`)
 
 ## Contexto
