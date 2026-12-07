@@ -45,7 +45,7 @@ Límites actuales:
 - La pantalla *Revisión por pares* aparece solo para `REVISOR` y `ADMINISTRADOR`; las listas de simulacros, estadísticas individuales y reportes (`simulacro-service`) aún no tienen pantalla en el cliente.
 - El historial de estados lo sirve Auditoría a partir de eventos de RabbitMQ: es consistente a posteriori, así que un cambio recién hecho puede tardar un instante en aparecer.
 - Las llamadas HTTP se hacen en el hilo de JavaFX con un tiempo máximo de 5 s por petición; con un servicio caído la ventana se queda esperando ese tiempo antes de mostrar el aviso.
-- La verificación se hizo contra los servicios reales (sin broker) y con pruebas con servidores HTTP falsos; no se ha ejecutado contra RabbitMQ ni dentro de Docker Compose.
+- Verificación (2026-12-06): pruebas con servidores HTTP falsos y un flujo completo contra los cinco servicios y RabbitMQ levantados con `docker compose up --build` (crear pregunta, enviarla a revisión, que la revisión se cree sola por el evento, tomarla, dictaminar con el formato y leer el historial de Auditoría con sus cuatro registros). Las ventanas JavaFX se comprobaron bajo Xvfb contra los servicios; la interacción manual con el ratón no se ha probado.
 
 ## Ejecución en contenedores (un solo comando)
 

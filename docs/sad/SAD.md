@@ -234,7 +234,7 @@ Matriz viva. Cambió respecto de la iteración 2: R1, R2 y R4 se atendieron en p
 
 | ID | Descripción | Origen | Impacto | Estado |
 |---|---|---|---|---|
-| DT1 | El cliente JavaFX no tiene pantalla para simulacros, estadísticas individuales ni reportes, y no se ha probado contra RabbitMQ ni Docker Compose. | Sprint 2 | Medio | **Parcial (SCRUM-68):** Banco, Revisión y Auditoría ya se usan por REST. |
+| DT1 | El cliente JavaFX no tiene pantalla para simulacros, estadísticas individuales ni reportes, y sus llamadas HTTP bloquean el hilo de JavaFX. | Sprint 2 | Medio | **Parcial (SCRUM-68):** Banco, Revisión y Auditoría ya se usan por REST. |
 | DT2 | Las preguntas de ejemplo (`banco.sample-data`), cuando se activan (desactivadas por defecto), se precargan sin emitir eventos. | Sprint 2 | Bajo | Pendiente. |
 | DT3 | La cola de reenvío no es transaccional (no hay Transactional Outbox): el cambio y el evento pendiente se guardan en dos pasos. | Sprint 2 | Medio | **Reducida en el Sprint 3** (ADR-021); el cierre completo exige guardar ambos en una misma transacción. |
 | DT4 | No hay prueba de punta a punta automatizada: el script `scripts/e2e.sh` se retiró (commit `00822c3`). | Sprint 2 | Medio | Pendiente; ver también DT7. |
